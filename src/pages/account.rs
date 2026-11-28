@@ -6,7 +6,7 @@ use crate::api::{self, AircraftProduct, MIN_PASSWORD_LENGTH, SupportTicket};
 use crate::auth::{User, use_auth};
 use crate::components::{
     DiscordConnect, DownloadButton, EYEBROW, HoverRule, LinkResultNotice, SectionLabel,
-    take_link_result,
+    SuspendedNotice, take_link_result,
 };
 use crate::nav;
 use crate::state::{use_catalog, use_manager};
@@ -101,7 +101,16 @@ fn Dashboard() -> impl IntoView {
             .collect()
     });
 
-    let total = Signal::derive(move || owned.get().len() + unmatched.get().len());
+    // A suspended account still carries its entitlements in the token, but the
+    // worker refuses every one of them. Don't list what can't be used.
+    let suspended = catalog.suspended();
+    let total = Signal::derive(move || {
+        if suspended.get() {
+            0
+        } else {
+            owned.get().len() + unmatched.get().len()
+        }
+    });
     let has_products = Signal::derive(move || total.get() > 0);
 
     view! {
@@ -115,6 +124,7 @@ fn Dashboard() -> impl IntoView {
                         {move || format!("{:02} owned", total.get())}
                     </p>
 
+                    <Show when=move || !suspended.get() fallback=|| view! { <SuspendedNotice /> }>
                     <Show
                         when=move || has_products.get()
                         fallback=move || {
@@ -154,6 +164,7 @@ fn Dashboard() -> impl IntoView {
                                     .collect_view()
                             }}
                         </div>
+                    </Show>
                     </Show>
 
                     <p class="mt-8 text-xs text-white/40">
@@ -298,6 +309,14 @@ fn ProfileHeader() -> impl IntoView {
                         </span>
                         <Show when=move || auth.entitlements.get().is_developer()>
                             <span class="tracking-[0.2em] text-amber-300 uppercase">"Developer"</span>
+                            // Staff shortcut. The route gates itself and the
+                            // worker gates the data.
+                            <a
+                                href=nav::BANS_ADMIN
+                                class="tracking-[0.2em] text-amber-300/70 uppercase transition-colors hover:text-amber-200"
+                            >
+                                "Account bans"
+                            </a>
                         </Show>
                         {move || {
                             auth.entitlements

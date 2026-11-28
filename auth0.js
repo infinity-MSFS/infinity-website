@@ -75,6 +75,25 @@ export async function token(force) {
 	}
 }
 
+const DEVICE_KEY = "infinity.device";
+
+// A random id for this browser, sent to the worker as `x-device-id` on signed-in
+// requests. It only exists so a suspended account can't carry on under a new
+// one from the same browser (see the Privacy Policy, "Fraud prevention").
+// Returns "" when storage is unavailable; the worker treats that as no id.
+export function deviceId() {
+	try {
+		let id = localStorage.getItem(DEVICE_KEY);
+		if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+			id = crypto.randomUUID();
+			localStorage.setItem(DEVICE_KEY, id);
+		}
+		return id;
+	} catch {
+		return "";
+	}
+}
+
 export async function refresh() {
 	return await snapshot();
 }

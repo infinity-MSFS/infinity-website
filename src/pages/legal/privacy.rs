@@ -86,6 +86,10 @@ pub fn PrivacyPolicy() -> impl IntoView {
                     <strong>"The Infinity Manager."</strong>
                     " The Manager signs in with the same account and asks our servers which aircraft you own and which versions are current, so it can install and update them."
                 </P>
+                <P>
+                    <strong>"Fraud prevention."</strong>
+                    " While you're signed in, our API notes the IP addresses you connected from recently and a random identifier that this site keeps in your browser's local storage. We use them for one thing: making sure an account suspended for refund abuse or chargeback fraud can't simply carry on under a new one. For the same reason, a first purchase can't be made over a known VPN. The record is kept for up to 180 days after you were last seen on an address or browser, and it isn't used for advertising or analytics."
+                </P>
                 <Callout tone=Tone::Warning title="What we don't do">
                     <p>
                         "We don't run advertising trackers, we don't sell or rent personal data to anyone, and we don't use your data to build a profile for advertising. We don't ask for your date of birth, your address, or any special-category data."
@@ -220,7 +224,7 @@ pub fn PrivacyPolicy() -> impl IntoView {
 
             <Section n="7" anchor="storage" title="Cookies and browser storage">
                 <P>
-                    "We don't use advertising or analytics cookies. Your sign-in session is kept in your browser's local storage because the site needs it to know you're signed in; clearing your browser data signs you out. Auth0 and Cloudflare may set cookies that are strictly necessary for sign-in and for protecting the service against abuse."
+                    "We don't use advertising or analytics cookies. Your sign-in session is kept in your browser's local storage because the site needs it to know you're signed in; clearing your browser data signs you out. Local storage also holds the random fraud-prevention identifier described above. Auth0 and Cloudflare may set cookies that are strictly necessary for sign-in and for protecting the service against abuse."
                 </P>
             </Section>
 

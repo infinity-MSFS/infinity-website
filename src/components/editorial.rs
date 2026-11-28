@@ -17,6 +17,21 @@ pub fn SectionLabel(num: &'static str, label: &'static str) -> impl IntoView {
     }
 }
 
+/// Shown in place of products to an account the worker has suspended.
+#[component]
+pub fn SuspendedNotice() -> impl IntoView {
+    view! {
+        <div class="border-t border-white/10 py-10">
+            <p class="mb-3 font-mono text-[11px] tracking-[0.2em] text-red-300 uppercase">
+                "Account suspended"
+            </p>
+            <p class="max-w-xl border-l border-red-400/50 pl-5 font-light text-white/65">
+                "This account has been suspended, so the store and your products aren't available. If you think this is a mistake, contact us on Discord and we'll look into it."
+            </p>
+        </div>
+    }
+}
+
 /// Accent line along the top edge that grows on hover. The parent needs
 /// `group relative`.
 #[component]

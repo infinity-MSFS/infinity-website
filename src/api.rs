@@ -176,6 +176,9 @@ pub struct WebsiteCatalog {
     pub schema_version: u32,
     #[serde(default)]
     pub products: Vec<AircraftProduct>,
+    /// The worker has suspended this account. `products` is empty when set.
+    #[serde(default)]
+    pub suspended: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -197,12 +200,23 @@ async fn read_error(response: gloo_net::http::Response, fallback: &str) -> (Stri
     (body.code, message)
 }
 
+/// Sign a request. The device id goes only on signed requests: they already
+/// need a CORS preflight, whereas adding a custom header to the anonymous
+/// catalog fetch would cost every visitor an extra round trip.
+fn authed(request: gloo_net::http::RequestBuilder, token: &str) -> gloo_net::http::RequestBuilder {
+    let request = request.header("Authorization", &format!("Bearer {token}"));
+    match crate::auth::device_id() {
+        Some(id) => request.header("X-Device-Id", &id),
+        None => request,
+    }
+}
+
 fn bearer(
     request: gloo_net::http::RequestBuilder,
     token: Option<&str>,
 ) -> gloo_net::http::RequestBuilder {
     match token {
-        Some(token) => request.header("Authorization", &format!("Bearer {token}")),
+        Some(token) => authed(request, token),
         None => request,
     }
 }
@@ -231,8 +245,7 @@ async fn post_json<B: Serialize, T: for<'de> Deserialize<'de>>(
     fallback: &str,
 ) -> Result<T, (String, String)> {
     let url = format!("{base}{path}");
-    let response = gloo_net::http::Request::post(&url)
-        .header("Authorization", &format!("Bearer {token}"))
+    let response = authed(gloo_net::http::Request::post(&url), token)
         .json(body)
         .map_err(|e| ("internal".to_string(), e.to_string()))?
         .send()
@@ -261,8 +274,7 @@ async fn delete_json<T: for<'de> Deserialize<'de>>(
     fallback: &str,
 ) -> Result<T, String> {
     let url = format!("{base}{path}");
-    let response = gloo_net::http::Request::delete(&url)
-        .header("Authorization", &format!("Bearer {token}"))
+    let response = authed(gloo_net::http::Request::delete(&url), token)
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -918,8 +930,7 @@ pub async fn beta_export_pdf(
     let encoded = String::from(js_sys::encode_uri_component(sub));
     let doc = document_id.unwrap_or("all");
     let url = format!("{WORKER_URL}/v1/admin/beta/{BETA_PROGRAM}/export?sub={encoded}&doc={doc}",);
-    let response = gloo_net::http::Request::get(&url)
-        .header("Authorization", &format!("Bearer {token}"))
+    let response = authed(gloo_net::http::Request::get(&url), token)
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -999,6 +1010,108 @@ pub async fn resync_beta_roles(token: &str) -> Result<ResyncOutcome, String> {
     )
     .await
     .map_err(|(_, message)| message)
+}
+
+// --- Account bans (developer-gated) ------------------------------------------
+
+/// One suspended account, as the worker stores it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ban {
+    pub sub: String,
+    #[serde(default)]
+    pub reason: String,
+    #[serde(default)]
+    pub banned_at: String,
+    /// `manual` for one staff made, `linked` for one the worker derived from it.
+    #[serde(default)]
+    pub source: String,
+    /// The original ban a derived one was matched to.
+    #[serde(default)]
+    pub linked_to: Option<String>,
+    /// What matched on a derived ban: `ip`, `device`, `discord` or `email`.
+    #[serde(default)]
+    pub signal: Option<String>,
+    #[serde(default)]
+    pub email: Option<String>,
+    /// KV keys of what was banned along with the account, e.g. `ban:ip:1.2.3.4`.
+    #[serde(default)]
+    pub signals: Vec<String>,
+    /// Whether the Auth0 ban role went on. The ban holds either way.
+    #[serde(default)]
+    pub role_synced: bool,
+    #[serde(default)]
+    pub role_error: Option<String>,
+}
+
+pub async fn bans(token: &str) -> Result<Vec<Ban>, String> {
+    #[derive(Deserialize)]
+    struct Listing {
+        #[serde(default)]
+        bans: Vec<Ban>,
+    }
+
+    get_json::<Listing>(WORKER_URL, "/v1/admin/bans", Some(token))
+        .await
+        .map(|listing| listing.bans)
+}
+
+/// Ban by email or Auth0 user id. An email can belong to several accounts (a
+/// password login beside a social one); every one of them is banned and
+/// returned.
+pub async fn ban_user(
+    token: &str,
+    user: &str,
+    reason: &str,
+    ban_ips: bool,
+) -> Result<Vec<Ban>, String> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Body<'a> {
+        user: &'a str,
+        reason: &'a str,
+        ban_ips: bool,
+    }
+    #[derive(Deserialize)]
+    struct Banned {
+        #[serde(default)]
+        banned: Vec<Ban>,
+    }
+
+    post_json::<_, Banned>(
+        WORKER_URL,
+        "/v1/admin/bans",
+        token,
+        &Body {
+            user,
+            reason,
+            ban_ips,
+        },
+        "Couldn't ban that account",
+    )
+    .await
+    .map(|banned| banned.banned)
+    .map_err(|(_, message)| message)
+}
+
+/// Lift a ban, and with it every ban the worker derived from it. Returns the
+/// accounts that were unbanned.
+pub async fn unban_user(token: &str, sub: &str) -> Result<Vec<String>, String> {
+    #[derive(Deserialize)]
+    struct Unbanned {
+        #[serde(default)]
+        unbanned: Vec<String>,
+    }
+
+    let encoded = String::from(js_sys::encode_uri_component(sub));
+    delete_json::<Unbanned>(
+        WORKER_URL,
+        &format!("/v1/admin/bans?sub={encoded}"),
+        token,
+        "Couldn't lift that ban",
+    )
+    .await
+    .map(|unbanned| unbanned.unbanned)
 }
 
 // --- Discord account linking -------------------------------------------------

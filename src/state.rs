@@ -32,10 +32,21 @@ impl<T: Send + Sync + 'static> Remote<T> {
     }
 }
 
+/// The storefront feed, plus (`.1`) whether the worker answered it with
+/// "this account is suspended".
 #[derive(Clone, Copy)]
-pub struct Catalog(pub Remote<Vec<AircraftProduct>>);
+pub struct Catalog(pub Remote<Vec<AircraftProduct>>, pub RwSignal<bool>);
 
 impl Catalog {
+    /// Whether the signed-in account is suspended. The worker's word arrives
+    /// with the catalog and is current; the token's `banned` permission covers
+    /// the moment before the catalog has loaded.
+    pub fn suspended(&self) -> Signal<bool> {
+        let flagged = self.1;
+        let auth = use_auth();
+        Signal::derive(move || flagged.get() || auth.entitlements.get().is_banned())
+    }
+
     pub fn listing(&self) -> Signal<Vec<AircraftProduct>> {
         let value = self.0.value;
         let auth = use_auth();
@@ -83,7 +94,7 @@ impl Manager {
 }
 
 pub fn provide_remote_state() {
-    let catalog = Catalog(Remote::new());
+    let catalog = Catalog(Remote::new(), RwSignal::new(false));
     let manager = Manager(Remote::new());
     provide_context(catalog);
     provide_context(manager);
@@ -104,6 +115,7 @@ pub fn provide_remote_state() {
             match api::website_catalog(token.as_deref()).await {
                 Ok(feed) => {
                     catalog.0.error.set(None);
+                    catalog.1.set(feed.suspended);
                     catalog.0.value.set(Some(feed.products));
                 }
                 Err(err) => {

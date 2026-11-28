@@ -12,6 +12,7 @@ pub const USER: &str = "/user";
 pub const BETA: &str = "/beta";
 pub const ATA: &str = "/ata";
 pub const BETA_ADMIN: &str = "/beta/admin";
+pub const BANS_ADMIN: &str = "/admin/bans";
 pub const PURCHASE_SUCCESS: &str = "/purchase-success";
 pub const PURCHASE_CANCELLED: &str = "/purchase-cancelled";
 pub const LEGAL_REFUNDS: &str = "/legal/refunds";

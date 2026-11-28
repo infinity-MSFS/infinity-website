@@ -76,6 +76,7 @@ fn Chrome() -> impl IntoView {
                            <Route path=path!("/beta") view=pages::BetaSignup />
                            <Route path=path!("/beta/admin") view=pages::BetaAdmin />
                            <Route path=path!("/beta/sign/:doc") view=pages::BetaSignDocument />
+                           <Route path=path!("/admin/bans") view=pages::BansAdmin />
                            <Route path=path!("/purchase-success") view=pages::PurchaseSuccess />
                            <Route path=path!("/purchase-cancelled") view=pages::PurchaseCancelled />
                            // Legal. The EULA is per-slug because it interpolates

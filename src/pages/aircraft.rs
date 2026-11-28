@@ -1,7 +1,7 @@
 use infinity_ui::prelude::*;
 
 use crate::api::AircraftProduct;
-use crate::components::{EYEBROW, HoverRule, SectionLabel};
+use crate::components::{EYEBROW, HoverRule, SectionLabel, SuspendedNotice};
 use crate::nav;
 use crate::state::use_catalog;
 
@@ -12,6 +12,7 @@ pub fn AircraftListing() -> impl IntoView {
     let products = catalog.listing();
     let loading = catalog.0.loading();
     let error = catalog.0.error;
+    let suspended = catalog.suspended();
 
     view! {
         <Show
@@ -70,12 +71,16 @@ pub fn AircraftListing() -> impl IntoView {
                     >
                         <Show
                             when=move || products.with(|p| !p.is_empty())
-                            fallback=|| {
+                            fallback=move || {
+                                if suspended.get() {
+                                    return view! { <SuspendedNotice /> }.into_any();
+                                }
                                 view! {
                                     <p class="border-t border-white/10 py-10 font-light text-white/55">
                                         "No aircraft available right now. Check back soon."
                                     </p>
                                 }
+                                    .into_any()
                             }
                         >
                             <AnimatedPage>

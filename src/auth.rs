@@ -27,6 +27,16 @@ extern "C" {
 
     #[wasm_bindgen(js_name = "refresh")]
     async fn js_refresh() -> JsValue;
+
+    #[wasm_bindgen(js_name = "deviceId")]
+    fn js_device_id() -> String;
+}
+
+/// This browser's random id, sent with signed-in worker calls so a suspended
+/// account can't simply continue under a new one. `None` when the browser
+/// gives us no storage to keep it in.
+pub fn device_id() -> Option<String> {
+    Some(js_device_id()).filter(|id| !id.is_empty())
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -60,7 +70,10 @@ impl User {
     }
 }
 
-const ROLE_CLAIMS: [&str; 1] = ["developer"];
+/// Permissions that describe the account rather than something it owns.
+/// `banned` rides on the worker's ban role; without it here a suspended
+/// account would list "banned" among its products.
+const ROLE_CLAIMS: [&str; 2] = ["developer", "banned"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entitlements {
@@ -94,6 +107,12 @@ impl Entitlements {
 
     pub fn is_developer(&self) -> bool {
         self.roles.iter().any(|role| role == "developer")
+    }
+
+    /// The token says the account is suspended. The worker can also say so
+    /// before the token catches up; see `Catalog::suspended`.
+    pub fn is_banned(&self) -> bool {
+        self.roles.iter().any(|role| role == "banned")
     }
 
     pub fn owns_any(&self, ids: &[String]) -> bool {

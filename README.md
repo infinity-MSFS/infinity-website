@@ -1,6 +1,6 @@
 # infinity-website
 
-The [Infinity Simulations](https://infinity-simulations.com) website — a Leptos
+The [Infinity Simulations](https://infinitysim.xyz) website — a Leptos
 CSR single-page app compiled to WebAssembly and served from Cloudflare Pages.
 
 ## Prerequisites

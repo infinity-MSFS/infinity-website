@@ -15,6 +15,12 @@ use crate::auth::use_auth;
 use crate::components::EYEBROW;
 use crate::state::use_catalog;
 
+/// A debug build (`trunk serve`) opens every manual, drafts included, signed
+/// in or not: a local preview of content that is still being written, where
+/// the sign-in service is often not configured at all. Release builds — every
+/// deploy (`scripts/deploy.ps1` builds `--release`) — keep the gate below.
+const LOCAL_PREVIEW: bool = cfg!(debug_assertions);
+
 #[derive(Clone, PartialEq)]
 enum Gate {
     Missing,
@@ -37,8 +43,9 @@ pub fn ManualPage() -> impl IntoView {
     let entry = move || manual_id.with(|id| find_site_manual(id));
 
     // A manual goes public with its aircraft, unless it is still a draft.
-    // Until then only developers can read it, the same rule as the aircraft
-    // detail page. Its content is fetched only once the viewer may read it.
+    // Until then only developers and beta testers can read it (the aircraft
+    // detail page shows developers only). Its content is fetched only once the
+    // viewer may read it.
     let released =
         Signal::derive(move || entry().is_some_and(|entry| is_released(entry, &catalog)));
 
@@ -46,10 +53,13 @@ pub fn ManualPage() -> impl IntoView {
         let Some(entry) = entry() else {
             return Gate::Missing;
         };
+        if LOCAL_PREVIEW {
+            return Gate::Open(entry.id);
+        }
         if auth.loading.get() {
             return Gate::Loading;
         }
-        if !auth.entitlements.get().is_developer() {
+        if !auth.entitlements.get().can_preview_manuals() {
             if catalog_loading.get() {
                 return Gate::Loading;
             }

@@ -109,6 +109,15 @@ impl Entitlements {
         self.roles.iter().any(|role| role == "developer")
     }
 
+    /// May read flight manuals before they are released, drafts included:
+    /// developers and beta testers. A beta programme's Auth0 role (for example
+    /// `dc10-beta-tester`) doesn't put its name in the token; it grants the
+    /// `channel:beta` permission, the same one that opens beta builds in the
+    /// Manager, so that is what marks a tester here.
+    pub fn can_preview_manuals(&self) -> bool {
+        self.is_developer() || self.channels.iter().any(|channel| channel == "beta")
+    }
+
     /// The token says the account is suspended. The worker can also say so
     /// before the token catches up; see `Catalog::suspended`.
     pub fn is_banned(&self) -> bool {

@@ -102,7 +102,7 @@ pub fn aircraft_on_sale(manual: &SiteManual, catalog: &Catalog) -> bool {
 
 /// Whether a manual is public: it isn't a draft, and one of its aircraft is
 /// on the storefront (the same rule as the aircraft detail page). Until then
-/// only developers may read it. False while the catalog loads.
+/// only developers and beta testers may read it. False while the catalog loads.
 pub fn is_released(manual: &SiteManual, catalog: &Catalog) -> bool {
     !manual.draft && aircraft_on_sale(manual, catalog)
 }

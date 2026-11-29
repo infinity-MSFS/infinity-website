@@ -33,7 +33,7 @@ pub fn ManualIndex() -> impl IntoView {
     let status_of = move |manual: &SiteManual| {
         if is_released(manual, &catalog) {
             Status::Available
-        } else if auth.entitlements.get().is_developer() {
+        } else if auth.entitlements.get().can_preview_manuals() {
             Status::Preview
         } else if auth.loading.get() || catalog_loading.get() {
             Status::Checking
@@ -93,7 +93,7 @@ fn ManualRow(manual: &'static SiteManual, status: Status, catalog: Catalog) -> i
     let path = manual_path(manual.id);
     let (status_text, status_class) = match status {
         Status::Available => ("Available now", "text-accent-400/80"),
-        Status::Preview => ("Developer preview", "text-amber-300/90"),
+        Status::Preview => ("Preview", "text-amber-300/90"),
         Status::Soon => ("Coming soon", "text-white/40"),
         Status::Checking => ("…", "text-white/30"),
     };

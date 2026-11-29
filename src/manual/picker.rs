@@ -1,12 +1,16 @@
-//! `/manual`: the Flight Manual picker the docs page links to. One row per
+//! `/manual`: the Flight Manual picker the docs page links to. While the
+//! section isn't public (`links::MANUALS_PUBLIC`) only developers and beta
+//! testers see the manuals here; everyone else sees "coming soon". One row per
 //! web manual. A row opens its manual when the viewer may read it (public
-//! once its aircraft is on the storefront, developers always) and says when
-//! it's coming otherwise. Reads only the manual table, never manual content.
+//! once its aircraft is on the storefront, developers and beta testers
+//! always) and says when it's coming otherwise. Reads only the manual table,
+//! never manual content.
 
 use infinity_ui::prelude::*;
 
 use super::links::{
     SITE_MANUALS, SiteManual, aircraft_on_sale, aircraft_query, is_released, manual_path,
+    section_open,
 };
 use super::shared::FOCUS;
 use crate::auth::use_auth;
@@ -17,7 +21,7 @@ use crate::state::{Catalog, use_catalog};
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Status {
     Available,
-    /// Readable by developers only.
+    /// Readable by developers and beta testers only.
     Preview,
     Soon,
     /// Still finding out whether the viewer may read it.
@@ -63,27 +67,72 @@ pub fn ManualIndex() -> impl IntoView {
                     </p>
                 </header>
 
-                <SectionLabel num="01" label="Choose a manual" />
-                <ul class="list-none border-b border-white/10">
-                    {SITE_MANUALS
-                        .iter()
-                        .map(|manual| {
-                            view! {
-                                {move || {
-                                    view! {
-                                        <ManualRow manual=manual status=status_of(manual) catalog=catalog />
-                                    }
-                                }}
-                            }
-                        })
-                        .collect_view()}
-                </ul>
+                {move || {
+                    if section_open(&auth.entitlements.get()) {
+                        view! {
+                            <SectionLabel num="01" label="Choose a manual" />
+                            <ul class="list-none border-b border-white/10">
+                                {SITE_MANUALS
+                                    .iter()
+                                    .map(|manual| {
+                                        view! {
+                                            {move || {
+                                                view! {
+                                                    <ManualRow
+                                                        manual=manual
+                                                        status=status_of(manual)
+                                                        catalog=catalog
+                                                    />
+                                                }
+                                            }}
+                                        }
+                                    })
+                                    .collect_view()}
+                            </ul>
+                        }
+                            .into_any()
+                    } else if auth.loading.get() {
+                        view! { <p class=cn!("border-t border-white/10 py-8", EYEBROW)>"Checking…"</p> }
+                            .into_any()
+                    } else {
+                        view! { <ComingSoon /> }.into_any()
+                    }
+                }}
 
                 <p class="mt-10 font-mono text-[11px] text-white/35">
                     "Every aircraft also carries its manual in the cockpit EFB, under the Aircraft tab."
                 </p>
             </div>
         </AnimatedPage>
+    }
+}
+
+/// The whole section, for a viewer who may not open it yet.
+#[component]
+fn ComingSoon() -> impl IntoView {
+    view! {
+        <div class="border-y border-white/10 py-8">
+            <p class="mb-2 font-mono text-[11px] tracking-[0.2em] text-white/40 uppercase">
+                "Coming soon"
+            </p>
+            <h2 class="text-2xl font-medium tracking-tight">"Online flight manuals"</h2>
+            <p class="mt-4 max-w-xl text-sm leading-relaxed font-light text-white/65">
+                "The online manuals aren't open yet. Until they are, the full manual for each aircraft is in the cockpit EFB."
+            </p>
+            <a
+                href=nav::DOCS
+                class=cn!(
+                    "group mt-6 inline-flex items-center gap-2 text-sm font-medium transition-colors hover:text-accent-300",
+                    FOCUS,
+                )
+            >
+                <Icon
+                    icon=icons::ARROW_LEFT
+                    class="h-4 w-4 transition-transform group-hover:-translate-x-1"
+                />
+                "Back to Docs"
+            </a>
+        </div>
     }
 }
 

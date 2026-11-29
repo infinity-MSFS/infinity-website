@@ -7,19 +7,15 @@ use leptos::task::spawn_local;
 use leptos_router::NavigateOptions;
 use leptos_router::hooks::{use_navigate, use_params_map};
 
-use super::links::{MANUAL_BASE_PATH, SiteManual, find_site_manual, is_released, manual_path};
+use super::links::{
+    LOCAL_PREVIEW, MANUAL_BASE_PATH, SiteManual, find_site_manual, is_released, manual_path,
+};
 use super::load::load_manual;
 use super::reader::ManualReader;
 use super::types::Manual;
 use crate::auth::use_auth;
 use crate::components::EYEBROW;
 use crate::state::use_catalog;
-
-/// A debug build (`trunk serve`) opens every manual, drafts included, signed
-/// in or not: a local preview of content that is still being written, where
-/// the sign-in service is often not configured at all. Release builds — every
-/// deploy (`scripts/deploy.ps1` builds `--release`) — keep the gate below.
-const LOCAL_PREVIEW: bool = cfg!(debug_assertions);
 
 #[derive(Clone, PartialEq)]
 enum Gate {
@@ -42,10 +38,10 @@ pub fn ManualPage() -> impl IntoView {
     let chapter_slug = Signal::derive(move || params.read().get("chapter"));
     let entry = move || manual_id.with(|id| find_site_manual(id));
 
-    // A manual goes public with its aircraft, unless it is still a draft.
-    // Until then only developers and beta testers can read it (the aircraft
-    // detail page shows developers only). Its content is fetched only once the
-    // viewer may read it.
+    // A manual goes public with its aircraft once the section is public
+    // (links::MANUALS_PUBLIC), unless it is still a draft. Until then only
+    // developers and beta testers can read it; anyone else gets "not found".
+    // Its content is fetched only once the viewer may read it.
     let released =
         Signal::derive(move || entry().is_some_and(|entry| is_released(entry, &catalog)));
 
@@ -129,7 +125,7 @@ fn LoadedManual(
     entry: &'static SiteManual,
     chapter_slug: Signal<Option<String>>,
     on_navigate: Callback<String>,
-    /// A developer is reading a manual the public can't see yet.
+    /// A developer or beta tester is reading a manual the public can't see yet.
     preview: Signal<bool>,
 ) -> impl IntoView {
     let loaded = RwSignal::new(None::<Result<&'static Manual, String>>);
@@ -165,7 +161,7 @@ fn LoadedManual(
                     <Show when=move || preview.get()>
                         <p class="mx-4 mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-l border-amber-400/60 pl-4 text-sm font-light text-amber-200/90 md:mx-8">
                             <span class="font-mono text-[11px] tracking-[0.25em] text-amber-300 uppercase">
-                                "Developer preview"
+                                "Preview"
                             </span>
                             {banner.clone()}
                         </p>

@@ -2,7 +2,7 @@ use infinity_ui::prelude::*;
 
 use crate::auth::use_auth;
 use crate::components::{EYEBROW, HoverRule, SectionLabel};
-use crate::manual::links::{MANUAL_BASE_PATH, SITE_MANUALS};
+use crate::manual::links::{MANUAL_BASE_PATH, MANUALS_PUBLIC, SITE_MANUALS, section_open};
 use crate::nav;
 
 const REPO_URL: &str = "https://github.com/infinity-MSFS/infinity-rs";
@@ -12,6 +12,7 @@ pub fn DocsLanding() -> impl IntoView {
     let go = nav::use_go();
     let auth = use_auth();
     let staff = Signal::derive(move || auth.entitlements.get().is_developer());
+    let manuals_open = Signal::derive(move || section_open(&auth.entitlements.get()));
 
     view! {
         <AnimatedPage class="relative z-10 min-h-screen text-white">
@@ -30,16 +31,42 @@ pub fn DocsLanding() -> impl IntoView {
 
                 <SectionLabel num="01" label="Pick a destination" />
                 <div class="border-b border-white/10">
-                    // Opens the picker for everyone; the picker says which
-                    // manuals the viewer can read yet.
-                    <DocRow
-                        status="For pilots"
-                        title="Flight Manual"
-                        tagline="Study-level flight manuals for our aircraft: how every system works, the normal and non-normal procedures, limitations, performance and handling."
-                        bullets=SITE_MANUALS.iter().map(|manual| manual.name.to_string()).collect()
-                        cta="Choose a manual"
-                        on_click=Callback::new(move |()| go.run(MANUAL_BASE_PATH.to_string()))
-                    />
+                    // "Coming soon" until the section is public
+                    // (links::MANUALS_PUBLIC); developers and beta testers get
+                    // the same row opening the picker, which says which manuals
+                    // they can read.
+                    {move || {
+                        let tagline = "Study-level flight manuals for our aircraft: how every system works, the normal and non-normal procedures, limitations, performance and handling.";
+                        let bullets = SITE_MANUALS
+                            .iter()
+                            .map(|manual| manual.name.to_string())
+                            .collect::<Vec<_>>();
+                        if manuals_open.get() {
+                            view! {
+                                <DocRow
+                                    status=if MANUALS_PUBLIC { "For pilots" } else { "Preview" }
+                                    dev=!MANUALS_PUBLIC
+                                    title="Flight Manual"
+                                    tagline=tagline
+                                    bullets=bullets
+                                    cta="Choose a manual"
+                                    on_click=Callback::new(move |()| go.run(MANUAL_BASE_PATH.to_string()))
+                                />
+                            }
+                                .into_any()
+                        } else {
+                            view! {
+                                <DocRow
+                                    status="Coming soon"
+                                    title="Flight Manual"
+                                    tagline=tagline
+                                    bullets=bullets
+                                    cta="Available soon"
+                                />
+                            }
+                                .into_any()
+                        }
+                    }}
                     <DocRow
                         status="Available now"
                         title="Developer Docs"

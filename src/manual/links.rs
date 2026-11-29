@@ -2,9 +2,30 @@
 //! them. The Flight Manual picker lists these, and the aircraft page reads
 //! them to show its Flight Manual card.
 
+use crate::auth::Entitlements;
 use crate::state::Catalog;
 
 pub const MANUAL_BASE_PATH: &str = "/manual";
+
+/// Whether the Flight Manual section is open to the public. While it's false,
+/// `/manual` and every manual in it are for developers and beta testers only
+/// ([`Entitlements::can_preview_manuals`]), whatever a manual's own release
+/// state: everyone else sees "coming soon" on the docs page and the picker,
+/// gets "not found" from a manual's address, and product pages keep pointing
+/// at the in-sim EFB. Set it to true to let each manual's own release rule
+/// ([`is_released`]) decide.
+pub const MANUALS_PUBLIC: bool = false;
+
+/// A debug build (`trunk serve`) opens every manual, drafts included, signed
+/// in or not: a local preview of content that is still being written, where
+/// the sign-in service is often not configured at all. Release builds — every
+/// deploy (`scripts/deploy.ps1` builds `--release`) — keep the gates.
+pub const LOCAL_PREVIEW: bool = cfg!(debug_assertions);
+
+/// Whether the viewer may open the Flight Manual section at all.
+pub fn section_open(entitlements: &Entitlements) -> bool {
+    LOCAL_PREVIEW || MANUALS_PUBLIC || entitlements.can_preview_manuals()
+}
 
 pub struct SiteManual {
     /// `Manual::id`, which names its file in `public/manual-data/`.
@@ -100,19 +121,21 @@ pub fn aircraft_on_sale(manual: &SiteManual, catalog: &Catalog) -> bool {
     })
 }
 
-/// Whether a manual is public: it isn't a draft, and one of its aircraft is
-/// on the storefront (the same rule as the aircraft detail page). Until then
-/// only developers and beta testers may read it. False while the catalog loads.
+/// Whether a manual is public: the section is ([`MANUALS_PUBLIC`]), the
+/// manual isn't a draft, and one of its aircraft is on the storefront (the
+/// same rule as the aircraft detail page). Until then only developers and beta
+/// testers may read it. False while the catalog loads.
 pub fn is_released(manual: &SiteManual, catalog: &Catalog) -> bool {
-    !manual.draft && aircraft_on_sale(manual, catalog)
+    MANUALS_PUBLIC && !manual.draft && aircraft_on_sale(manual, catalog)
 }
 
 /// The link from a product's page: its manual, opened on its aircraft. None
-/// for a draft manual, so the page keeps pointing at the in-sim EFB.
+/// for a draft manual, or while the section isn't public, so the page keeps
+/// pointing at the in-sim EFB.
 pub fn manual_link_for_product(product_slug: &str) -> Option<String> {
     SITE_MANUALS
         .iter()
-        .filter(|manual| !manual.draft)
+        .filter(|manual| MANUALS_PUBLIC && !manual.draft)
         .find_map(|manual| {
             let product = manual.products.iter().find(|p| p.slug == product_slug)?;
             Some(format!(

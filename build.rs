@@ -11,13 +11,8 @@ fn main() {
     init();
 }
 
-// The tests run natively and reach none of these, but the crate names them.
 #[cfg(not(target_arch = "wasm32"))]
-fn init() {
-    for (key, _) in KEYS {
-        println!("cargo:rustc-env={key}=");
-    }
-}
+fn init() {}
 
 #[cfg(target_arch = "wasm32")]
 fn init() {

@@ -1,5 +1,8 @@
 //! Builds PDFs of every manual in `public/manual-data`, as a browser would.
 //! Set `MANUAL_PDF_OUT` to a folder to keep them.
+//!
+//! The crate doesn't compile without its build settings, so run these with
+//! `kivro run -- cargo test`.
 
 use std::path::{Path, PathBuf};
 

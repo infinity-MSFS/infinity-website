@@ -150,6 +150,12 @@ impl Setter<'_> {
             }
             let start = pieces.len();
             self.block(&block.body, &mut pieces);
+            // A line that leads into the next block stays with it.
+            if matches!(block.body, BlockBody::Text(t) if t.ends_with(':') || t.ends_with("**")) {
+                if let Some(last) = pieces.last_mut() {
+                    last.keep = true;
+                }
+            }
             if let Some(first) = pieces.get_mut(start) {
                 first.before = 3.0;
             }

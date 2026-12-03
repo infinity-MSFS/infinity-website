@@ -136,8 +136,10 @@ fn file_name(ctx: ManualContext, chapter: Option<&OutlineChapter>) -> String {
     }
     if let Some(entry) = chapter {
         name.push_str(" - ");
-        name.push_str(&entry.number);
-        name.push(' ');
+        if !entry.number.is_empty() {
+            name.push_str(&entry.number);
+            name.push(' ');
+        }
         name.push_str(entry.chapter.title);
     }
     // Characters Windows doesn't allow in a file name.

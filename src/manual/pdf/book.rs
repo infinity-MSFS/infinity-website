@@ -311,7 +311,7 @@ impl Builder {
         let chapter = entry.chapter;
         let setter = self.setter(Some(chapter.slug));
         let mut pieces = Vec::new();
-        let label = format!("{} {}", self.label, entry.number).to_uppercase();
+        let label = entry.tag(self.label).to_uppercase();
         let mut eyebrow = vec![Span::new(
             label,
             Style {
@@ -360,7 +360,10 @@ impl Builder {
             pieces.extend(self.text(&text, EMPTY, 14.0, 14.0));
         }
         self.sections(Some(chapter.slug), &entry.sections, &mut pieces);
-        let head = format!("{} {}", self.label, entry.label());
+        let head = match entry.number.as_str() {
+            "" => entry.label(),
+            _ => format!("{} {}", self.label, entry.label()),
+        };
         self.book.start_page(Some(head));
         self.book.add(&pieces);
     }

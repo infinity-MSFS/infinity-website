@@ -542,7 +542,7 @@ fn SearchResults(
                             let path = match (&entry.chapter, &entry.section) {
                                 (None, _) => "Overview".to_string(),
                                 (Some(c), Some(_)) => c.label.clone(),
-                                (Some(c), None) => format!("{} {}", ctx.chapter_label, c.number),
+                                (Some(c), None) => c.tag(ctx.chapter_label),
                             };
                             let title = match entry.section.as_ref().filter(|s| !s.number.is_empty()) {
                                 Some(section) => format!("{} {}", section.number, entry.title),

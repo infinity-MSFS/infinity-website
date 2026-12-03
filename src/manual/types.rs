@@ -95,6 +95,9 @@ pub struct ManualChapter {
     /// parts included.
     pub slug: &'static str,
     pub title: &'static str,
+    /// Shown in place of the chapter's number, e.g. "Start here". The chapter
+    /// then has no number, and the ones after it count as if it weren't there.
+    pub label: Option<&'static str>,
     pub summary: Option<&'static str>,
     pub applies_to: &'static [AircraftName],
     /// The chapter's own topics, shown above its parts.

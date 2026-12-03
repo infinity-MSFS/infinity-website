@@ -24,7 +24,8 @@ pub struct OutlineSection {
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutlineChapter {
     pub chapter: &'static ManualChapter,
-    /// Display number, e.g. "3", or "1.4" for a part.
+    /// Display number, e.g. "3", or "1.4" for a part. Empty for a chapter with
+    /// a `label`, and for its parts.
     pub number: String,
     /// Where the chapter this is a part of sits in the outline. `None` for a
     /// top-level chapter.
@@ -40,10 +41,26 @@ pub struct OutlineChapter {
 }
 
 impl OutlineChapter {
-    /// "3. Limitations" for a chapter, "1.4 Electrical" for a part.
+    /// "Section 3", or the label a chapter has in place of a number.
+    pub fn tag(&self, chapter_label: &str) -> String {
+        page_tag(self.chapter.label, chapter_label, &self.number)
+    }
+
+    /// "3. Limitations" for a chapter, "1.4 Electrical" for a part, and just
+    /// the title without a number.
     pub fn label(&self) -> String {
+        if self.number.is_empty() {
+            return self.chapter.title.to_string();
+        }
         let dot = if self.parent.is_some() { "" } else { "." };
         format!("{}{dot} {}", self.number, self.chapter.title)
+    }
+}
+
+fn page_tag(label: Option<&str>, chapter_label: &str, number: &str) -> String {
+    match label {
+        Some(label) => label.to_string(),
+        None => format!("{chapter_label} {number}").trim_end().to_string(),
     }
 }
 
@@ -119,10 +136,17 @@ pub fn build_outline(
         let shown = chapters
             .iter()
             .filter(|chapter| is_for(aircraft, chapter.applies_to));
-        for (index, chapter) in shown.enumerate() {
-            let number = match parent {
-                Some(p) => format!("{}.{}", pages[p].number, index + 1),
-                None => (index + 1).to_string(),
+        let mut count = 0;
+        for chapter in shown {
+            let under = parent.map(|p| pages[p].number.as_str());
+            let number = if chapter.label.is_some() || under == Some("") {
+                String::new()
+            } else {
+                count += 1;
+                match under {
+                    Some(parent) => format!("{parent}.{count}"),
+                    None => count.to_string(),
+                }
             };
             let has_parts = chapter
                 .parts
@@ -601,10 +625,18 @@ fn block_text(block: &ManualBlock) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChapterRef {
     pub slug: &'static str,
-    pub number: String,
+    number: String,
+    own_label: Option<&'static str>,
     pub title: &'static str,
     /// "3. Limitations", or "1.4 Electrical" for a part.
     pub label: String,
+}
+
+impl ChapterRef {
+    /// "Section 3", or the label a chapter has in place of a number.
+    pub fn tag(&self, chapter_label: &str) -> String {
+        page_tag(self.own_label, chapter_label, &self.number)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -646,6 +678,7 @@ pub fn build_search_index(
         let chapter = ChapterRef {
             slug: entry.chapter.slug,
             number: entry.number.clone(),
+            own_label: entry.chapter.label,
             title: entry.chapter.title,
             label: entry.label(),
         };
@@ -771,4 +804,62 @@ pub fn highlight<'a>(text: &'a str, terms: &[String]) -> Vec<(bool, &'a str)> {
         out.push((false, &text[plain..]));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn chapter(slug: &'static str, label: Option<&'static str>) -> ManualChapter {
+        ManualChapter {
+            slug,
+            title: slug,
+            label,
+            summary: None,
+            applies_to: &[],
+            sections: &[],
+            parts: &[],
+        }
+    }
+
+    static MANUAL: Manual = Manual {
+        id: "test",
+        title: "Test",
+        aircraft: &["DC-10"],
+        chapter_label: Some("Section"),
+        revision: None,
+        summary: None,
+        introduction: &[],
+        chapters: &[
+            ManualChapter {
+                parts: &[chapter("first-steps", None)],
+                ..chapter("quick-start", Some("Start here"))
+            },
+            ManualChapter {
+                parts: &[chapter("fuel", None)],
+                ..chapter("systems", None)
+            },
+            chapter("limitations", None),
+        ],
+    };
+
+    #[test]
+    fn labeled_chapters_are_not_counted() {
+        let outline = build_outline(&MANUAL, Some("DC-10"));
+        let shown: Vec<_> = outline
+            .iter()
+            .map(|entry| (entry.tag("Section"), entry.label()))
+            .collect();
+        let expected = [
+            ("Start here", "quick-start"),
+            ("Section", "first-steps"),
+            ("Section 1", "1. systems"),
+            ("Section 1.1", "1.1 fuel"),
+            ("Section 2", "2. limitations"),
+        ];
+        assert_eq!(
+            shown,
+            expected.map(|(tag, label)| (tag.to_string(), label.to_string()))
+        );
+    }
 }

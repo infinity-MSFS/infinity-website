@@ -14,7 +14,9 @@
 //! their order, so reordering renumbers everything. `chapter_label` sets what
 //! readers see chapters called: the DC-10 manual uses "Section". The main
 //! page lists the top-level chapters, then shows the introduction; a chapter
-//! with parts lists them after its own sections.
+//! with parts lists them after its own sections. A chapter with a `label`
+//! ("Start here", on the quick start guides) shows it in place of a number and
+//! isn't counted.
 //!
 //! `aircraft` lists the aircraft a manual covers. With more than one, the bar
 //! has a button for each, and the reader shows only what applies to the one

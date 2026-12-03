@@ -4,6 +4,7 @@
 //! The crate doesn't compile without its build settings, so run these with
 //! `kivro run -- cargo test`.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::super::load::parse;
@@ -102,9 +103,14 @@ fn whole_manuals() {
 #[test]
 fn single_chapters() {
     for manual in manuals() {
-        let aircraft = manual.aircraft[0];
-        for entry in build_outline(manual, Some(aircraft)) {
-            build(manual, aircraft, Some(entry.chapter.slug));
+        // Each page on the first aircraft that shows it.
+        let mut built = HashSet::new();
+        for &aircraft in manual.aircraft {
+            for entry in build_outline(manual, Some(aircraft)) {
+                if built.insert(entry.chapter.slug) {
+                    build(manual, aircraft, Some(entry.chapter.slug));
+                }
+            }
         }
     }
 }

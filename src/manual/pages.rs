@@ -117,7 +117,7 @@ fn chapter_rows(entries: Vec<OutlineChapter>) -> impl IntoView {
                             >
                                 <span class="flex flex-col gap-1.5">
                                     <span class="font-mono text-[11px] tracking-[0.25em] text-accent-400/80 uppercase">
-                                        {format!("{label} {}", entry.number)}
+                                        {entry.tag(label)}
                                     </span>
                                     {badge.map(|b| view! { <span class=APPLIES>{b}</span> })}
                                 </span>
@@ -227,7 +227,7 @@ pub fn ChapterPage(outline: Vec<OutlineChapter>, entry: OutlineChapter) -> impl 
     view! {
         <header class="max-w-4xl">
             <p class=cn!(META, EYEBROW)>
-                <span class="text-accent-400/80">{format!("{label} {}", entry.number)}</span>
+                <span class="text-accent-400/80">{entry.tag(label)}</span>
                 <span class="text-white/25">"/"</span>
                 <a
                     class=cn!("transition-colors hover:text-white", FOCUS)

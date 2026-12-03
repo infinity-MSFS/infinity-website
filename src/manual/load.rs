@@ -100,6 +100,7 @@ struct ManualData {
 struct ChapterData {
     slug: String,
     title: String,
+    label: Option<String>,
     summary: Option<String>,
     #[serde(default)]
     applies_to: Vec<String>,
@@ -247,6 +248,7 @@ impl ChapterData {
         ManualChapter {
             slug: leak(self.slug),
             title: leak(self.title),
+            label: leak_opt(self.label),
             summary: leak_opt(self.summary),
             applies_to: names(self.applies_to),
             sections: leak_all(self.sections, |s| s.build(names)),

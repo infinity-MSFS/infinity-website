@@ -3,6 +3,7 @@ use wasm_bindgen::JsCast;
 use web_sys::MouseEvent;
 
 use super::model::{self, ResolvedLink, Visibility};
+use super::pdf::PdfState;
 use super::types::{AircraftName, Manual};
 
 /// Opaque, so light text behind a popover doesn't show through.
@@ -54,6 +55,8 @@ pub struct ManualContext {
     /// shown aircraft doesn't have can open it on one that does.
     pub visibility: StoredValue<Visibility>,
     pub follow: Callback<(MouseEvent, String)>,
+    /// The PDF being made for the reader to save, if any.
+    pub pdf: RwSignal<PdfState>,
 }
 
 impl ManualContext {

@@ -19,6 +19,7 @@ use super::model::{
     find_problems, search_manual, search_terms, slugify,
 };
 use super::pages::{ChapterNotFound, ChapterPage, ChapterUnavailable, MainPage};
+use super::pdf::PdfState;
 use super::shared::{ManualContext, Panel, contains, use_dismiss};
 use super::sidebar::Sidebar;
 use super::toolbar::Toolbar;
@@ -559,6 +560,7 @@ pub fn ManualReader(
         chapter_slug,
         visibility,
         follow,
+        pdf: RwSignal::new(PdfState::Idle),
     });
 
     // A chapter can exist but not apply to the aircraft picked.

@@ -332,17 +332,28 @@ fn block_view(block: &'static ManualBlock) -> AnyView {
             let image = if placeholder {
                 figure_placeholder(src, alt, width.unwrap_or(1600), height.unwrap_or(900))
             } else {
+                // Opens full size in its own tab: a drawing's small labels
+                // can be hard to read at the width of the page.
                 let src = use_manual().resolve_asset(src);
+                let full = src.clone();
                 view! {
-                    <img
-                        class="block h-auto w-full rounded-sm border border-white/10 bg-black/30"
-                        src=src
-                        alt=alt
-                        width=width
-                        height=height
-                        loading="lazy"
-                        decoding="async"
-                    />
+                    <a
+                        class=cn!("block cursor-zoom-in", FOCUS)
+                        href=full
+                        target="_blank"
+                        rel="noopener"
+                        title="Open full size"
+                    >
+                        <img
+                            class="block h-auto w-full rounded-sm border border-white/10 bg-black/30"
+                            src=src
+                            alt=alt
+                            width=width
+                            height=height
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    </a>
                 }
                 .into_any()
             };

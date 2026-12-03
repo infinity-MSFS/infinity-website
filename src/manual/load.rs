@@ -50,7 +50,7 @@ pub async fn load_manual(id: &str) -> Result<&'static Manual, String> {
     Ok(LOADED.with_borrow_mut(|loaded| *loaded.entry(id.to_string()).or_insert(manual)))
 }
 
-fn parse(text: &str) -> Result<&'static Manual, String> {
+pub(super) fn parse(text: &str) -> Result<&'static Manual, String> {
     #[derive(Deserialize)]
     struct Head {
         format: u32,

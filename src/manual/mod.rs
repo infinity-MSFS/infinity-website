@@ -45,6 +45,12 @@
 //! `[manual <id>]` warnings in the browser console. A topic with no blocks
 //! renders as "This topic hasn't been written yet."
 //!
+//! Every page has a button that saves it as a PDF, parts included, and the
+//! main page's saves the whole manual. `pdf` makes the file in the browser
+//! from this same content, so it needs no export and can't fall behind. A new
+//! kind of block or inline markup has to be added there as well as in
+//! `blocks`.
+//!
 //! The site owns routing: it serves the picker at `/manual` and
 //! `/manual/:manual/:chapter?` for the manuals themselves, passing the
 //! chapter in. The reader handles the rest itself through the URL's query
@@ -59,6 +65,7 @@ mod load;
 mod model;
 mod page;
 mod pages;
+mod pdf;
 mod picker;
 mod reader;
 mod shared;

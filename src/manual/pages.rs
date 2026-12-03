@@ -5,6 +5,7 @@ use infinity_ui::prelude::*;
 
 use super::blocks::block_list;
 use super::model::{OutlineChapter, OutlineSection};
+use super::pdf::PdfButton;
 use super::shared::{APPLIES, FOCUS, use_manual};
 use super::types::ManualChapter;
 use crate::components::{EYEBROW, HoverRule};
@@ -60,6 +61,7 @@ pub fn MainPage(outline: Vec<OutlineChapter>, intro: Vec<Arc<OutlineSection>>) -
                         </p>
                     }
                 })}
+            <PdfButton chapter=None />
         </header>
 
         <section>
@@ -244,6 +246,7 @@ pub fn ChapterPage(outline: Vec<OutlineChapter>, entry: OutlineChapter) -> impl 
             </p>
             <h1 class=TITLE>{entry.chapter.title}</h1>
             {entry.chapter.summary.map(|s| view! { <p class=LEDE>{s}</p> })}
+            <PdfButton chapter=Some(entry.clone()) />
         </header>
 
         {(entry.sections.is_empty() && parts.is_empty())

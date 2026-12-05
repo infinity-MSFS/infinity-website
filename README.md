@@ -92,6 +92,20 @@ router handles deep links; `public/_headers` pins the content-hashed assets and
 keeps the shell uncached. Both are copied into `dist/` by Trunk — the deploy
 script refuses to upload without them.
 
+### The manual in the aircraft
+
+The DC-10, KC-10 and MD-10 open their flight manual on the cockpit tablet. It
+is the same manual as the site's, as a PDF on our CDN, so updating it needs no
+new aircraft build:
+
+```powershell
+./scripts/publish-manual.ps1             # build, and upload what changed
+./scripts/publish-manual.ps1 -BuildOnly  # just build, into target/manuals
+```
+
+A production deploy runs it too. Run it yourself if you deployed another way.
+It needs a `wrangler` login that can write the `infinity-products` bucket.
+
 When adding a new domain, add it to the Auth0 application's **Allowed Callback
 URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**, or sign-in breaks
 on that host.

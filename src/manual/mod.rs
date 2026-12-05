@@ -53,6 +53,10 @@
 //! kind of block or inline markup has to be added there as well as in
 //! `blocks`.
 //!
+//! The aircraft show the manual too, on the cockpit tablet, from PDFs on our
+//! CDN. `pdf::export` makes those with the same code, and
+//! `scripts/publish-manual.ps1` uploads them. Run it after changing a manual.
+//!
 //! The site owns routing: it serves the picker at `/manual` and
 //! `/manual/:manual/:chapter?` for the manuals themselves, passing the
 //! chapter in. The reader handles the rest itself through the URL's query
@@ -77,4 +81,6 @@ mod types;
 
 pub use links::manual_link_for_product;
 pub use page::ManualPage;
+#[cfg(not(target_arch = "wasm32"))]
+pub use pdf::export;
 pub use picker::ManualIndex;

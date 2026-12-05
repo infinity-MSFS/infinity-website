@@ -5,27 +5,14 @@
 //! `kivro run -- cargo test`.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::super::load::parse;
 use super::super::model::build_outline;
 use super::super::types::{AircraftName, Manual};
-use super::book::{Builder, Request};
+use super::book::Request;
+use super::export::{assets, builder, fonts, lay_out, public, read, request};
 use super::font::{Face, Fonts};
-
-const ORIGIN: &str = "https://infinity-simulations.com";
-
-fn public() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("public")
-}
-
-fn fonts() -> Vec<Vec<u8>> {
-    let dir = public().join("manual-assets/fonts");
-    Face::ALL
-        .iter()
-        .map(|face| std::fs::read(dir.join(face.file())).expect("the font is in the repo"))
-        .collect()
-}
 
 fn manuals() -> Vec<&'static Manual> {
     std::fs::read_dir(public().join("manual-data"))
@@ -40,24 +27,12 @@ fn manuals() -> Vec<&'static Manual> {
 
 fn build(manual: &'static Manual, aircraft: AircraftName, chapter: Option<&str>) -> Vec<u8> {
     let request = Request {
-        manual,
-        aircraft: Some(aircraft),
         chapter: chapter.map(str::to_string),
-        base: format!("{ORIGIN}/manual/{}", manual.id),
-        origin: ORIGIN.to_string(),
-        date: "2 December 2026".to_string(),
+        ..request(manual, aircraft)
     };
-    let mut builder = Builder::new(request, fonts()).expect("the chapter and fonts are there");
-    let assets = public().join("manual-assets").join(manual.id);
-    for step in 0..builder.steps() {
-        for src in builder.pictures(step) {
-            if builder.needs(src) {
-                let added = builder.add_picture(src, std::fs::read(assets.join(src)).ok());
-                assert!(added, "{src} is missing or can't be read");
-            }
-        }
-        builder.run(step);
-    }
+    let mut builder = builder(request).expect("the chapter and fonts are there");
+    let assets = assets(manual);
+    lay_out(&mut builder, |src| read(&assets.join(src))).expect("every picture is there");
     let pdf = builder.finish().concat();
     assert!(pdf.starts_with(b"%PDF-1.7") && pdf.ends_with(b"%%EOF\n"));
     if let Some(out) = std::env::var_os("MANUAL_PDF_OUT") {
@@ -74,7 +49,8 @@ fn build(manual: &'static Manual, aircraft: AircraftName, chapter: Option<&str>)
 /// A character no font has prints as a question mark.
 #[test]
 fn fonts_have_every_character() {
-    let fonts = Fonts::new(fonts()).expect("the fonts can be read");
+    let fonts =
+        Fonts::new(fonts().expect("the fonts are in the repo")).expect("the fonts can be read");
     for file in std::fs::read_dir(public().join("manual-data")).expect("the manuals are there") {
         let path = file.expect("a file").path();
         let text = std::fs::read_to_string(&path).expect("readable");

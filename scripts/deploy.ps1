@@ -8,6 +8,9 @@
     release build exceeds its time budget, so we build here and Direct Upload the
     artifacts. Build config never leaves this machine.
 
+    A production deploy then publishes the flight manual to the aircraft
+    (publish-manual.ps1), so the site and the cockpit show the same one.
+
 .PARAMETER Env
     kivro environment to pull config from. Defaults to the project default (dev).
 
@@ -152,6 +155,10 @@ try
     }
 
     Write-Ok "Deployed."
+
+    if ($Production)
+    { & (Join-Path $PSScriptRoot "publish-manual.ps1")
+    }
 } finally
 {
     Pop-Location

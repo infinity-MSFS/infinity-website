@@ -163,6 +163,7 @@ fn download(ctx: ManualContext, chapter: Option<&'static str>, name: String) {
         chapter: chapter.map(str::to_string),
         base: format!("{origin}{}", ctx.base_path.get_value()),
         origin,
+        dated: "Downloaded",
         date: today(),
     };
     let assets = ctx.asset_base.get_value();

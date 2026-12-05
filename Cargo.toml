@@ -23,6 +23,11 @@ miniz_oxide = "0.8"
 gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
 console_error_panic_hook = "0.1"
 
+# Only for making the manuals the aircraft show (src/manual/pdf/export.rs).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+jpeg-encoder = "0.6"
+
 [dependencies.web-sys]
 version = "0.3"
 features = [
@@ -66,6 +71,13 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# For scripts/publish-manual.ps1, which runs on this machine: speed, not size.
+[profile.export]
+inherits = "release"
+opt-level = 3
+lto = false
+codegen-units = 16
 
 [profile.dev]
 debug = false

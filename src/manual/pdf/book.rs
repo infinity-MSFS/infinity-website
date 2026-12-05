@@ -31,7 +31,9 @@ pub struct Request {
     pub base: String,
     /// The site's, e.g. `https://example.com`.
     pub origin: String,
-    /// When it was made, e.g. "2 December 2026".
+    /// What the date is of, e.g. "Downloaded".
+    pub dated: &'static str,
+    /// e.g. "2 December 2026".
     pub date: String,
 }
 
@@ -265,7 +267,7 @@ impl Builder {
         let mut about = Vec::new();
         about.extend(manual.revision.map(str::to_string));
         if !self.request.date.is_empty() {
-            about.push(format!("Downloaded {}", self.request.date));
+            about.push(format!("{} {}", self.request.dated, self.request.date));
         }
         if !about.is_empty() {
             out.extend(self.text(&about.join("  ·  "), small, 13.0, 14.0));

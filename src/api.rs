@@ -288,6 +288,12 @@ pub async fn manager_latest() -> Result<ManagerLatest, String> {
     get_json(WORKER_URL, "/v1/manager/latest", None).await
 }
 
+/// The newest Vantrel test build. Needs the `vantrel` permission; the links
+/// are presigned and expire (the worker's `PRESIGN_TTL_SECONDS`, 30 min).
+pub async fn vantrel_latest(token: &str) -> Result<ManagerLatest, String> {
+    get_json(WORKER_URL, "/v1/vantrel/latest", Some(token)).await
+}
+
 pub async fn website_catalog(token: Option<&str>) -> Result<WebsiteCatalog, String> {
     get_json(WORKER_URL, "/v1/website/catalog", token).await
 }

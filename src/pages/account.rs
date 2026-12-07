@@ -177,6 +177,9 @@ fn Dashboard() -> impl IntoView {
                 </section>
 
                 <ManagerSection />
+                <Show when=move || auth.entitlements.get().has_vantrel()>
+                    <VantrelSection />
+                </Show>
                 <SecuritySection />
 
                 <section>
@@ -558,6 +561,91 @@ fn ManagerSection() -> impl IntoView {
                                     .map(|v| {
                                         view! {
                                             "Latest release  /  "
+                                            <span class="text-accent-300">{format!("v{v}")}</span>
+                                            "  /  "
+                                        }
+                                    })
+                            }}
+                            "Auto-updating"
+                        </p>
+                    </div>
+                    <DownloadButton platforms=platforms loading=loading class="shrink-0" />
+                </div>
+            </Show>
+        </section>
+    }
+}
+
+/// Vantrel test builds, for accounts with the `vantrel` permission.
+#[component]
+fn VantrelSection() -> impl IntoView {
+    // Presigned links last 30 minutes; fetch a fresh one well before that.
+    const REFRESH: std::time::Duration = std::time::Duration::from_secs(20 * 60);
+
+    let auth = use_auth();
+    let release = RwSignal::new(None::<api::ManagerLatest>);
+    let error = RwSignal::new(None::<String>);
+    let fetch = move || {
+        spawn_local(async move {
+            let Some(token) = auth.token().await else {
+                error.set(Some("Sign in again to download.".to_string()));
+                return;
+            };
+            match api::vantrel_latest(&token).await {
+                Ok(latest) => {
+                    error.set(None);
+                    release.set(Some(latest));
+                }
+                Err(e) => error.set(Some(e)),
+            }
+        });
+    };
+    fetch();
+    if let Ok(handle) = set_interval_with_handle(fetch, REFRESH) {
+        on_cleanup(move || handle.clear());
+    }
+
+    let platforms = Signal::derive(move || {
+        release.with(|r| r.as_ref().map(|r| r.platforms.clone()).unwrap_or_default())
+    });
+    let loading = Signal::derive(move || release.with(Option::is_none) && error.with(Option::is_none));
+    let version = Signal::derive(move || release.with(|r| r.as_ref().map(|r| r.version.clone())));
+    let notes = Signal::derive(move || {
+        release.with(|r| {
+            r.as_ref()
+                .and_then(|r| r.platforms.values().find_map(|p| p.notes.clone()))
+        })
+    });
+
+    view! {
+        <section class="mb-20">
+            <SectionLabel num="02B" label="Vantrel test builds" />
+            <Show
+                when=move || error.with(Option::is_none)
+                fallback=move || {
+                    view! {
+                        <p class="border-l border-red-400/60 pl-4 text-sm text-red-200">
+                            "Couldn't load the latest Vantrel build. "
+                            <span class="text-red-200/70">{move || error.get().unwrap_or_default()}</span>
+                        </p>
+                    }
+                }
+            >
+                <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                    <div class="max-w-xl">
+                        <p class="text-sm leading-relaxed font-light text-white/60">
+                            "Internal test builds of Vantrel. Sign in to the app with this account; it updates itself from then on."
+                        </p>
+                        {move || notes.get().map(|n| view! {
+                            <p class="mt-3 text-sm font-light text-white/50">{n}</p>
+                        })}
+                        <p class="mt-3 font-mono text-[11px] text-white/40">
+                            {move || {
+                                version
+                                    .get()
+                                    .map(|v| {
+                                        view! {
+                                            "Latest build  /  "
                                             <span class="text-accent-300">{format!("v{v}")}</span>
                                             "  /  "
                                         }

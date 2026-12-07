@@ -72,8 +72,9 @@ impl User {
 
 /// Permissions that describe the account rather than something it owns.
 /// `banned` rides on the worker's ban role; without it here a suspended
-/// account would list "banned" among its products.
-const ROLE_CLAIMS: [&str; 2] = ["developer", "banned"];
+/// account would list "banned" among its products. `vantrel` opens the
+/// Vantrel test builds.
+const ROLE_CLAIMS: [&str; 3] = ["developer", "banned", "vantrel"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entitlements {
@@ -107,6 +108,12 @@ impl Entitlements {
 
     pub fn is_developer(&self) -> bool {
         self.roles.iter().any(|role| role == "developer")
+    }
+
+    /// May download Vantrel test builds. The worker checks the same
+    /// permission on the download itself.
+    pub fn has_vantrel(&self) -> bool {
+        self.roles.iter().any(|role| role == "vantrel")
     }
 
     /// May read flight manuals before they are released, drafts included:

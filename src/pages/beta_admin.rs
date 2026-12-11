@@ -514,6 +514,15 @@ fn ApplicationCard(
                     } else {
                         String::new()
                     };
+                    // Accepting and approving email the applicant. A failed
+                    // send is not retried by repeating the decision (the
+                    // status no longer changes), so staff must reach out.
+                    let discord_note = match &result.email_error {
+                        Some(why) => format!(
+                            "{discord_note} The applicant was not emailed: {why}. Let them know yourself."
+                        ),
+                        None => discord_note,
+                    };
                     // A worker with no Auth0 role mapped for the programme
                     // reports success with no role: the record says approved
                     // but nothing entitles the tester. Never let that pass

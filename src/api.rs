@@ -886,6 +886,10 @@ pub struct DecisionOutcome {
     /// Why Discord wasn't updated — not linked, not in the server, or a failure.
     #[serde(default)]
     pub discord_error: Option<String>,
+    /// Why an email to the applicant that was due (moving into accepted or
+    /// approved) did not go. `None` when it went or none was due.
+    #[serde(default)]
+    pub email_error: Option<String>,
 }
 
 pub async fn beta_applications(token: &str) -> Result<AdminApplications, String> {

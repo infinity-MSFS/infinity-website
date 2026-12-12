@@ -236,6 +236,10 @@ pub struct WebsiteCatalog {
     /// The worker has suspended this account. `products` is empty when set.
     #[serde(default)]
     pub suspended: bool,
+    /// The store is open to everyone (set on release day). Until then it
+    /// shows to developers only.
+    #[serde(default)]
+    pub store_public: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

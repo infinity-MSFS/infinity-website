@@ -1,7 +1,7 @@
 //! The storefront: families, editions, bundles, a cart and a Stripe
 //! checkout through the worker (`POST /v1/website/checkout`).
 //!
-//! Until launch it renders only for developers; see [`STORE_PUBLIC`].
+//! Until launch it renders only for developers; see [`use_public`].
 //! Everyone else sees the site as before, Lemon Squeezy buy button included.
 //!
 //! The cart lives in localStorage as a list of edition ids, nothing more.
@@ -31,22 +31,23 @@ pub use family::FamilyPage;
 pub use home::StoreHome;
 pub use test_mode::TestModeBar;
 
-/// **The launch switch.** `false`: the store (family pages, cart, checkout)
-/// shows only to accounts with the `developer` permission. `true`: it shows
-/// to everyone.
-///
-/// On launch day: set this to `true`, rebuild and deploy. Then check that
-/// the worker's catalog has the `store` blocks with real Stripe price ids
-/// (not `price_TODO_*`). Products whose page should keep the old Lemon
-/// Squeezy button are untouched by this switch; the developer-only extras
-/// (test mode, the "preview" notices) stay developer-only either way.
-pub const STORE_PUBLIC: bool = false;
+/// **The launch switch**: the website catalog's `storePublic`, set by the
+/// worker's release action (`POST /v1/admin/launch/dc10`, the manager's
+/// Developer → Launch button), so opening the store needs no rebuild.
+/// `false`: the store (family pages, cart, checkout) shows only to accounts
+/// with the `developer` permission. `true`: to everyone. The developer-only
+/// extras (test mode) stay developer-only either way.
+pub fn use_public() -> Signal<bool> {
+    let catalog = use_catalog();
+    Signal::derive(move || catalog.2.get())
+}
 
 /// Whether the store shows at all. Everything in this module, and every page
 /// that switches to it, goes through here.
 pub fn use_enabled() -> Signal<bool> {
     let auth = use_auth();
-    Signal::derive(move || STORE_PUBLIC || auth.entitlements.with(|e| e.is_developer()))
+    let public = use_public();
+    Signal::derive(move || public.get() || auth.entitlements.with(|e| e.is_developer()))
 }
 
 const CART_KEY: &str = "infinity.store-concept.cart";
@@ -162,7 +163,7 @@ impl Store {
 }
 
 /// Whether developer test mode can be used: developers only, whatever
-/// [`STORE_PUBLIC`] says.
+/// [`use_public`] says.
 pub fn use_developer() -> Signal<bool> {
     let auth = use_auth();
     Signal::derive(move || auth.entitlements.with(|e| e.is_developer()))

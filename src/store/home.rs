@@ -16,6 +16,7 @@ use crate::nav;
 #[component]
 pub fn StoreHome(#[prop(into)] products: Signal<Vec<AircraftProduct>>) -> impl IntoView {
     let store = use_store();
+    let public = super::use_public();
     let families = Memo::new(move |_| {
         store.catalog.with(|catalog| {
             products.with(|products| {
@@ -58,7 +59,7 @@ pub fn StoreHome(#[prop(into)] products: Signal<Vec<AircraftProduct>>) -> impl I
             {move || featured.get().map(|(family, lead)| view! { <Hero family=family lead=lead /> })}
 
             <section>
-                {(!super::STORE_PUBLIC)
+                {move || (!public.get())
                     .then(|| {
                         view! {
                             <div class="mb-6 flex items-center gap-3">

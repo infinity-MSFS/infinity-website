@@ -94,10 +94,13 @@ pub fn Stepper(
 }
 
 /// Developer-only notice that the store isn't public yet. Renders nothing once
-/// [`super::STORE_PUBLIC`] is on.
+/// [`super::use_public`] is on.
 #[component]
 pub fn PreviewNotice(#[prop(into, optional)] class: String) -> impl IntoView {
-    (!super::STORE_PUBLIC).then(|| {
+    let public = super::use_public();
+    move || {
+        (!public.get()).then(|| {
+        let class = class.clone();
         view! {
             <Alert
                 tone=Tone::Dev
@@ -108,4 +111,5 @@ pub fn PreviewNotice(#[prop(into, optional)] class: String) -> impl IntoView {
             />
         }
     })
+    }
 }

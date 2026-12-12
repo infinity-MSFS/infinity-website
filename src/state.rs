@@ -33,9 +33,14 @@ impl<T: Send + Sync + 'static> Remote<T> {
 }
 
 /// The storefront feed, plus (`.1`) whether the worker answered it with
-/// "this account is suspended".
+/// "this account is suspended" and (`.2`) whether the store is public.
 #[derive(Clone, Copy)]
-pub struct Catalog(pub Remote<Vec<AircraftProduct>>, pub RwSignal<bool>);
+pub struct Catalog(
+    pub Remote<Vec<AircraftProduct>>,
+    pub RwSignal<bool>,
+    /// The worker's `storePublic`: the store is open to everyone.
+    pub RwSignal<bool>,
+);
 
 impl Catalog {
     /// Whether the signed-in account is suspended. The worker's word arrives
@@ -94,7 +99,7 @@ impl Manager {
 }
 
 pub fn provide_remote_state() {
-    let catalog = Catalog(Remote::new(), RwSignal::new(false));
+    let catalog = Catalog(Remote::new(), RwSignal::new(false), RwSignal::new(false));
     let manager = Manager(Remote::new());
     provide_context(catalog);
     provide_context(manager);
@@ -116,6 +121,7 @@ pub fn provide_remote_state() {
                 Ok(feed) => {
                     catalog.0.error.set(None);
                     catalog.1.set(feed.suspended);
+                    catalog.2.set(feed.store_public);
                     catalog.0.value.set(Some(feed.products));
                 }
                 Err(err) => {

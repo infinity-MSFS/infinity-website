@@ -65,6 +65,7 @@ pub fn CartButton(#[prop(optional)] inline: bool) -> impl IntoView {
 #[component]
 pub fn AddToCart(#[prop(into)] slug: String) -> impl IntoView {
     let enabled = use_enabled();
+    let public = super::use_public();
     let store = use_store();
     let owned = store.owned();
     let edition = Memo::new(move |_| {
@@ -81,7 +82,7 @@ pub fn AddToCart(#[prop(into)] slug: String) -> impl IntoView {
         let is_owned = Signal::derive(move || owned.with(|o| o.contains(&entitlement)));
         Some(view! {
             <div class="mt-3 flex items-center gap-3 rounded-sm border border-dashed border-violet-400/30 px-3 py-2.5">
-                {(!super::STORE_PUBLIC)
+                {move || (!public.get())
                     .then(|| {
                         view! {
                             <Badge tone=Tone::Dev icon=icons::FLASK_CONICAL squared=true>

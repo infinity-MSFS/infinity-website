@@ -206,8 +206,10 @@ impl Auth {
             )));
     }
 
-    /// pull for new token after a purchase so the user can see their product right away
-    pub fn sync_until_granted(&self, target: Option<String>) {
+    /// pull for new token after a purchase so the user can see their product right away.
+    /// Done when the token holds every id in `targets`, or with no targets,
+    /// when it holds any product it didn't before.
+    pub fn sync_until_granted(&self, targets: Vec<String>) {
         const BACKOFF_MS: [u64; 10] = [
             2000, 2000, 4000, 4000, 8000, 8000, 15000, 15000, 30000, 30000,
         ];
@@ -222,9 +224,12 @@ impl Auth {
                 .into_iter()
                 .collect();
 
-            let granted = |entitlements: &Entitlements| match target.as_deref() {
-                Some(id) => entitlements.products.iter().any(|p| p == id),
-                None => entitlements.products.iter().any(|p| !baseline.contains(p)),
+            let granted = |entitlements: &Entitlements| {
+                if targets.is_empty() {
+                    entitlements.products.iter().any(|p| !baseline.contains(p))
+                } else {
+                    targets.iter().all(|t| entitlements.products.contains(t))
+                }
             };
 
             auth.refresh_entitlements(false).await;
@@ -245,7 +250,7 @@ impl Auth {
     }
 }
 
-async fn sleep(ms: u64) {
+pub(crate) async fn sleep(ms: u64) {
     let promise = js_sys::Promise::new(&mut |resolve, _| {
         let _ = web_sys::window()
             .unwrap()

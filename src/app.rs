@@ -10,12 +10,14 @@ use crate::brand::{COPYRIGHT_YEAR, InfinityMark, PUBLISHER};
 use crate::nav;
 use crate::pages;
 use crate::state::provide_remote_state;
+use crate::store;
 
 #[component]
 pub fn App() -> impl IntoView {
     let low_performance = webgl_support().is_low_performance();
     provide_auth();
     provide_remote_state();
+    store::provide_store();
 
     view! {
         <Router>
@@ -43,6 +45,7 @@ fn Chrome() -> impl IntoView {
     let location = use_location();
     let path = Signal::derive(move || location.pathname.get());
     let is_home = Signal::derive(move || path.get() == nav::HOME);
+    let store_enabled = store::use_enabled();
 
     Effect::new(move |_| {
         let Some(body) = document().body() else {
@@ -96,6 +99,11 @@ fn Chrome() -> impl IntoView {
                    <Show when=move || !is_home.get()>
                        <SiteFooter />
                    </Show>
+                   // Store concept, developers only.
+                   <Show when=move || store_enabled.get()>
+                       <store::CartDrawer />
+                       <store::CheckoutModal />
+                   </Show>
                </div>
     }
 }
@@ -122,12 +130,14 @@ fn SiteNav() -> impl IntoView {
             })
             actions=ViewFn::from(move || {
                 view! {
+                    <store::CartButton />
                     <GithubLink />
                     <AccountControls />
                 }
             })
             mobile_actions=ViewFn::from(move || {
                 view! {
+                    <store::CartButton inline=true />
                     <GithubLink inline=true />
                     <AccountControls inline=true />
                 }
@@ -136,8 +146,7 @@ fn SiteNav() -> impl IntoView {
     }
 }
 
-const FOOTER_LINK: &str =
-    "font-mono text-[11px] tracking-[0.2em] text-white/45 uppercase transition-colors hover:text-accent-300";
+const FOOTER_LINK: &str = "font-mono text-[11px] tracking-[0.2em] text-white/45 uppercase transition-colors hover:text-accent-300";
 
 /// Site-wide footer, and the only place the legal pages are reachable from
 /// every route. The nav deliberately doesn't carry them: they aren't

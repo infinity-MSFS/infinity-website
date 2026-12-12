@@ -11,6 +11,7 @@ use crate::components::{EYEBROW, HoverRule, SectionLabel};
 use crate::manual;
 use crate::nav;
 use crate::state::use_catalog;
+use crate::store;
 
 #[component]
 pub fn AircraftDetail() -> impl IntoView {
@@ -21,6 +22,8 @@ pub fn AircraftDetail() -> impl IntoView {
     let error = catalog.0.error;
     let slug = Signal::derive(move || params.read().get("slug").unwrap_or_default());
     let staff = use_auth();
+    let store_enabled = store::use_enabled();
+    let shop = store::use_store();
     let product = Signal::derive(move || {
         let developer = staff.entitlements.get().is_developer();
         catalog
@@ -54,7 +57,26 @@ pub fn AircraftDetail() -> impl IntoView {
                     .into_any();
             }
             match product.get() {
-                Some(product) => view! { <ProductDetail product=product /> }.into_any(),
+                // While the store is enabled (developers, until launch), a
+                // product that belongs to a family opens the family page;
+                // otherwise the product page as before.
+                Some(product) => match store_enabled
+                    .get()
+                    .then(|| {
+                        shop.catalog.with(|c| {
+                            c.family_page_for_slug(&product.slug)
+                                .map(|(family, edition)| (family.clone(), edition.id.clone()))
+                        })
+                    })
+                    .flatten()
+                {
+                    Some((family, edition)) => {
+                        let lead = catalog.by_slug(&family.lead_slug).or(Some(product));
+                        view! { <store::FamilyPage family=family highlight=edition product=lead /> }
+                            .into_any()
+                    }
+                    None => view! { <ProductDetail product=product /> }.into_any(),
+                },
                 None => {
                     view! {
                         <div class="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 text-white md:px-10">
@@ -395,6 +417,9 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
                                         }
                                             .into_any()
                                     }}
+
+                                    // The store's add-to-cart; renders nothing while the store is disabled.
+                                    <store::AddToCart slug=product.slug.clone() />
 
                                     {move || {
                                         checkout_error

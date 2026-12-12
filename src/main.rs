@@ -10,6 +10,7 @@ mod nav;
 mod pages;
 mod platform;
 mod state;
+mod store;
 
 fn main() {
     // Built for this machine instead of the browser, it makes the manuals the

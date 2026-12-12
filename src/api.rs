@@ -102,6 +102,11 @@ pub struct AircraftProduct {
     pub dev_only: bool,
     #[serde(default)]
     pub is_server_down: bool,
+    /// Editions and bundles for the cart checkout. Optional: a product
+    /// without it keeps the single-product checkout. A malformed block reads
+    /// as absent rather than failing the whole catalog.
+    #[serde(default, deserialize_with = "lenient")]
+    pub store: Option<ProductStore>,
 }
 
 fn yes() -> bool {
@@ -129,6 +134,58 @@ impl AircraftProduct {
             self.entitlement_ids.clone()
         }
     }
+}
+
+/// A product's `store` block in the website catalog. Products that share a
+/// `family` form one family page.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductStore {
+    pub family: String,
+    #[serde(default)]
+    pub editions: Vec<StoreEdition>,
+    #[serde(default)]
+    pub bundles: Vec<StoreBundle>,
+}
+
+/// One sold edition. The Stripe price id and Auth0 role in the catalog are
+/// the worker's business and aren't read here.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreEdition {
+    pub id: String,
+    pub name: String,
+    pub entitlement: String,
+    pub price_cents: u32,
+    #[serde(default)]
+    pub owner_price: Option<StoreOwnerPrice>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreOwnerPrice {
+    /// The entitlement that earns the owner price.
+    pub requires: String,
+    pub price_cents: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreBundle {
+    pub id: String,
+    pub name: String,
+    pub editions: Vec<String>,
+    pub price_cents: u32,
+}
+
+/// `T` when the value parses as one, `None` otherwise (and when absent).
+fn lenient<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = Option::<serde_json::Value>::deserialize(d)?;
+    Ok(value.and_then(|v| serde_json::from_value(v).ok()))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -335,6 +392,101 @@ pub async fn create_checkout(
     )
     .await
     .map_err(|(code, message)| CheckoutError { code, message })
+}
+
+/// One line of a cart checkout quote: an edition, or a bundle of them.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteLine {
+    /// `edition` or `bundle`.
+    #[serde(default)]
+    pub kind: String,
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    pub price_cents: u32,
+    #[serde(default)]
+    pub list_cents: u32,
+    /// For a bundle, the edition ids it holds.
+    #[serde(default)]
+    pub includes: Vec<String>,
+}
+
+/// The worker's priced cart. `url` and `session_id` come only from a real
+/// (not dry-run) checkout.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CartQuote {
+    #[serde(default)]
+    pub lines: Vec<QuoteLine>,
+    #[serde(default)]
+    pub subtotal_cents: u32,
+    #[serde(default)]
+    pub savings_cents: u32,
+    #[serde(default)]
+    pub total_cents: u32,
+    #[serde(default)]
+    pub entitlements: Vec<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+/// Price the cart (`dry_run`) or open a Stripe Checkout Session for it. The
+/// worker is the price authority and reads ownership from the token.
+pub async fn cart_checkout(
+    token: &str,
+    items: &[String],
+    email: Option<String>,
+    name: Option<String>,
+    dry_run: bool,
+) -> Result<CartQuote, CheckoutError> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Body<'a> {
+        items: &'a [String],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        email: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        dry_run: bool,
+    }
+
+    post_json(
+        WORKER_URL,
+        "/v1/website/checkout",
+        token,
+        &Body {
+            items,
+            email,
+            name,
+            dry_run,
+        },
+        "Couldn't prepare your checkout",
+    )
+    .await
+    .map_err(|(code, message)| CheckoutError { code, message })
+}
+
+/// A Stripe checkout as the worker last saw it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct CheckoutSession {
+    /// `open`, `complete`, `granted` or `expired`.
+    pub status: String,
+    #[serde(default)]
+    pub entitlements: Vec<String>,
+}
+
+pub async fn checkout_session(token: &str, id: &str) -> Result<CheckoutSession, String> {
+    let id: String = js_sys::encode_uri_component(id).into();
+    get_json(
+        WORKER_URL,
+        &format!("/v1/website/checkout/session/{id}"),
+        Some(token),
+    )
+    .await
 }
 
 /// The beta programme this site currently runs. The worker is programme-aware

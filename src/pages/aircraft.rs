@@ -4,6 +4,7 @@ use crate::api::AircraftProduct;
 use crate::components::{EYEBROW, HoverRule, SectionLabel, SuspendedNotice};
 use crate::nav;
 use crate::state::use_catalog;
+use crate::store;
 
 #[component]
 pub fn AircraftListing() -> impl IntoView {
@@ -13,6 +14,20 @@ pub fn AircraftListing() -> impl IntoView {
     let loading = catalog.0.loading();
     let error = catalog.0.error;
     let suspended = catalog.suspended();
+    // While the store is enabled (developers, until launch) the listing is
+    // grouped by family instead of the plain grid.
+    let store_enabled = store::use_enabled();
+    let shop = store::use_store();
+    let unfamilied = Signal::derive(move || {
+        shop.catalog.with(|catalog| {
+            products.with(|p| {
+                p.iter()
+                    .filter(|p| catalog.edition_for_slug(&p.slug).is_none())
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+        })
+    });
 
     view! {
         <Show
@@ -64,7 +79,9 @@ pub fn AircraftListing() -> impl IntoView {
                         </dl>
                     </header>
 
-                    <SectionLabel num="01" label="Catalog" />
+                    <Show when=move || !store_enabled.get()>
+                        <SectionLabel num="01" label="Catalog" />
+                    </Show>
                     <Show
                         when=move || !loading.get()
                         fallback=|| view! { <SkeletonBody /> }
@@ -84,19 +101,44 @@ pub fn AircraftListing() -> impl IntoView {
                             }
                         >
                             <AnimatedPage>
-                                <div class="grid gap-x-10 gap-y-14 md:grid-cols-2">
-                                    {move || {
-                                        products
-                                            .get()
-                                            .into_iter()
-                                            .enumerate()
-                                            .map(|(i, product)| {
-                                                view! { <ProductCard index=i + 1 product=product go=go /> }
-                                            })
-                                            .collect_view()
-                                    }}
-                                    <ComingSoonCard />
-                                </div>
+                                <Show
+                                    when=move || store_enabled.get()
+                                    fallback=move || {
+                                        view! {
+                                            <div class="grid gap-x-10 gap-y-14 md:grid-cols-2">
+                                                {move || {
+                                                    products
+                                                        .get()
+                                                        .into_iter()
+                                                        .enumerate()
+                                                        .map(|(i, product)| {
+                                                            view! { <ProductCard index=i + 1 product=product go=go /> }
+                                                        })
+                                                        .collect_view()
+                                                }}
+                                                <ComingSoonCard />
+                                            </div>
+                                        }
+                                    }
+                                >
+                                    <store::StoreHome products=products />
+                                    <div class="mt-20">
+                                        <SectionLabel num="03" label="More aircraft" />
+                                        <div class="grid gap-x-10 gap-y-14 md:grid-cols-2">
+                                            {move || {
+                                                unfamilied
+                                                    .get()
+                                                    .into_iter()
+                                                    .enumerate()
+                                                    .map(|(i, product)| {
+                                                        view! { <ProductCard index=i + 1 product=product go=go /> }
+                                                    })
+                                                    .collect_view()
+                                            }}
+                                            <ComingSoonCard />
+                                        </div>
+                                    </div>
+                                </Show>
                                 <FreewareRow />
                             </AnimatedPage>
                         </Show>

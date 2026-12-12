@@ -1,34 +1,131 @@
 use infinity_ui::prelude::*;
 use leptos_router::hooks::use_query_map;
 
+use leptos::task::spawn_local;
+
 use super::legal::LINK;
-use crate::auth::use_auth;
+use crate::api;
+use crate::auth::{sleep, use_auth};
 use crate::brand;
 use crate::components::{EYEBROW, HoverRule, SectionLabel};
 use crate::nav;
 use crate::platform::platform_label;
 use crate::state::use_manager;
+use crate::store;
+
+/// Where a Stripe checkout stands, as the worker reports it.
+#[derive(Clone, Debug, PartialEq)]
+enum StripeSession {
+    Checking,
+    /// Paid; these entitlements are on their way to the account.
+    Paid(Vec<String>),
+    Expired,
+    Unconfirmed,
+}
+
+/// Polls the worker until the Stripe session is paid (or expired), up to
+/// about a minute, then waits for the token to carry what it granted.
+async fn follow_stripe_session(
+    auth: crate::auth::Auth,
+    id: String,
+    state: RwSignal<StripeSession>,
+    store: store::Store,
+) {
+    const DELAYS_MS: [u64; 10] = [0, 1500, 2000, 3000, 4000, 5000, 8000, 10000, 15000, 20000];
+    for delay in DELAYS_MS {
+        if delay > 0 {
+            sleep(delay).await;
+        }
+        let Some(token) = auth.token().await else {
+            break;
+        };
+        let Ok(session) = api::checkout_session(&token, &id).await else {
+            continue;
+        };
+        match session.status.as_str() {
+            "complete" | "granted" => {
+                // What was bought leaves the cart, in every open tab.
+                let bought: Vec<String> = store.catalog.with_untracked(|c| {
+                    session
+                        .entitlements
+                        .iter()
+                        .filter_map(|e| c.edition_for_entitlement(e))
+                        .map(|e| e.id.clone())
+                        .collect()
+                });
+                store.remove(&bought);
+                auth.sync_until_granted(session.entitlements.clone());
+                let _ = state.try_set(StripeSession::Paid(session.entitlements));
+                return;
+            }
+            "expired" => {
+                let _ = state.try_set(StripeSession::Expired);
+                return;
+            }
+            _ => {}
+        }
+    }
+    let _ = state.try_set(StripeSession::Unconfirmed);
+}
 
 #[component]
 pub fn PurchaseSuccess() -> impl IntoView {
     let go = nav::use_go();
     let auth = use_auth();
+    let shop = store::use_store();
     let query = use_query_map();
     let synced = RwSignal::new(false);
+    // `?product=` comes back from Lemon Squeezy; `?session_id=cs_…` from
+    // Stripe.
     let expected = Signal::derive(move || query.read().get("product"));
+    let session_id =
+        Signal::derive(move || query.read().get("session_id").filter(|id| !id.is_empty()));
+    let stripe = RwSignal::new(StripeSession::Checking);
 
     Effect::new(move |_| {
         if auth.loading.get() || !auth.is_authenticated.get() || synced.get_untracked() {
             return;
         }
         synced.set(true);
-        auth.sync_until_granted(expected.get_untracked());
+        match session_id.get_untracked() {
+            Some(id) => spawn_local(follow_stripe_session(auth, id, stripe, shop)),
+            None => auth.sync_until_granted(expected.get_untracked().into_iter().collect()),
+        }
     });
 
-    let granted = Signal::derive(move || match expected.get() {
-        Some(id) => auth.entitlements.get().products.contains(&id),
-        None => false,
+    let granted = Signal::derive(move || {
+        let products = auth.entitlements.with(|e| e.products.clone());
+        if session_id.with(Option::is_some) {
+            return stripe.with(|s| match s {
+                StripeSession::Paid(ids) => {
+                    !ids.is_empty() && ids.iter().all(|id| products.contains(id))
+                }
+                _ => false,
+            });
+        }
+        match expected.get() {
+            Some(id) => products.contains(&id),
+            None => false,
+        }
     });
+    // The editions a paid Stripe session grants, by name.
+    let bought = Signal::derive(move || {
+        stripe.with(|s| match s {
+            StripeSession::Paid(ids) => shop.catalog.with(|c| {
+                let mut names: Vec<(String, String)> = Vec::new();
+                for id in ids {
+                    if let Some(e) = c.edition_for_entitlement(id)
+                        && !names.iter().any(|(_, n)| *n == e.name)
+                    {
+                        names.push((id.clone(), e.name.clone()));
+                    }
+                }
+                names
+            }),
+            _ => Vec::new(),
+        })
+    });
+
     let manager = use_manager();
     let version = manager.version();
     let platforms = manager.platforms();
@@ -84,8 +181,19 @@ pub fn PurchaseSuccess() -> impl IntoView {
                     </h1>
                     <p class="mt-8 max-w-xl border-l border-accent-400/40 pl-5 text-base leading-relaxed font-light text-white/65 md:text-lg">
                         {move || {
+                            let stripe_state = session_id
+                                .with(Option::is_some)
+                                .then(|| stripe.get());
                             if granted.get() {
                                 "Your purchase is now linked to your account."
+                            } else if !auth.is_authenticated.get() {
+                                "Sign in with the account you checked out with to link this purchase."
+                            } else if stripe_state == Some(StripeSession::Checking) {
+                                "Confirming your payment with Stripe…"
+                            } else if stripe_state == Some(StripeSession::Expired) {
+                                "This checkout expired before payment went through, so nothing was charged."
+                            } else if stripe_state == Some(StripeSession::Unconfirmed) {
+                                "We couldn't confirm this checkout yet. If you paid, your products will appear on your dashboard shortly; contact support if they don't."
                             } else if auth.syncing.get() {
                                 "Linking your purchase to your account…"
                             } else if auth.is_authenticated.get() {
@@ -95,6 +203,36 @@ pub fn PurchaseSuccess() -> impl IntoView {
                             }
                         }}
                     </p>
+                    <Show when=move || !bought.with(Vec::is_empty)>
+                        <ul class="mt-8 max-w-xl divide-y divide-white/10 border-y border-white/10">
+                            {move || {
+                                let owned = auth.entitlements.with(|e| e.products.clone());
+                                bought
+                                    .get()
+                                    .into_iter()
+                                    .map(|(id, name)| {
+                                        let has = owned.contains(&id);
+                                        view! {
+                                            <li class="flex items-center gap-3 py-3 text-white/80">
+                                                {if has {
+                                                    view! {
+                                                        <Icon
+                                                            icon=icons::CIRCLE_CHECK
+                                                            class="h-4 w-4 text-emerald-300"
+                                                        />
+                                                    }
+                                                        .into_any()
+                                                } else {
+                                                    view! { <Spinner size=Size::Xs /> }.into_any()
+                                                }}
+                                                {name}
+                                            </li>
+                                        }
+                                    })
+                                    .collect_view()
+                            }}
+                        </ul>
+                    </Show>
                     <Show when=move || auth.syncing.get()>
                         <p class=cn!("mt-6 flex items-center gap-3", EYEBROW)>
                             <Spinner size=Size::Xs />
@@ -104,6 +242,8 @@ pub fn PurchaseSuccess() -> impl IntoView {
                     <Show when=move || {
                         !auth.syncing.get() && !granted.get() && auth.is_authenticated.get()
                             && synced.get()
+                            && (session_id.with(Option::is_none)
+                                || stripe.with(|s| matches!(s, StripeSession::Paid(_))))
                     }>
                         <p class="mt-6 max-w-xl border-l border-amber-300/50 pl-5 text-sm leading-relaxed font-light text-amber-200/85">
                             "Payment confirmed, but your account has not synced yet — it can take a few minutes. Your product will appear on your dashboard shortly; if it does not, sign out and back in or contact support."
@@ -245,11 +385,25 @@ pub fn PurchaseSuccess() -> impl IntoView {
                             "Refund policy"
                         </a>
                     </p>
-                    <p>
-                        "Your receipt comes from Lemon Squeezy, our merchant of record; your statement will show "
-                        <code class="font-mono text-white/75">"LEMSQZY*"</code>
-                        "."
-                    </p>
+                    {move || {
+                        if session_id.with(Option::is_some) {
+                            view! {
+                                <p>
+                                    "Payments are processed by Stripe via Link; your receipt comes from Link, which sells on our behalf."
+                                </p>
+                            }
+                                .into_any()
+                        } else {
+                            view! {
+                                <p>
+                                    "Your receipt comes from Lemon Squeezy, our merchant of record; your statement will show "
+                                    <code class="font-mono text-white/75">"LEMSQZY*"</code>
+                                    "."
+                                </p>
+                            }
+                                .into_any()
+                        }
+                    }}
                 </div>
             </div>
         </AnimatedPage>

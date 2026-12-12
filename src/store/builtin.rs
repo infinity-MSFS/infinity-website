@@ -63,7 +63,12 @@ pub const EDITIONS: &[EditionDef] = &[
         slug: Some("dc-10"),
         price_cents: 0,
         owner_price: None,
-        includes: &["Base DC-10 airframe", "Flight model and core systems"],
+        includes: &[
+            "DC-10-30 passenger and freighter",
+            "DC-10-30 fire tanker and KC-10A",
+            "Classic equipment fit",
+            "No account needed",
+        ],
     },
     EditionDef {
         id: "dc10-premium",
@@ -75,9 +80,10 @@ pub const EDITIONS: &[EditionDef] = &[
         price_cents: 4999,
         owner_price: None,
         includes: &[
-            "Everything in the base DC-10",
-            "Premium systems & equipment",
-            "Shared Cockpit and the Systems viewer",
+            "Every DC-10: the -10, -15, -30, -40 and KDC-10",
+            "Professional equipment: INS-61B, HT-9100, digital instruments, EGPWS",
+            "Systems viewer, failures and Shared Cockpit",
+            "Does not include the MD-10",
         ],
     },
     EditionDef {
@@ -90,21 +96,22 @@ pub const EDITIONS: &[EditionDef] = &[
         price_cents: 4999,
         owner_price: None,
         includes: &[
-            "MD-10 freighter variant",
-            "Two-crew glass flight deck",
-            "Shared Cockpit and the Systems viewer",
+            "MD-10-10 and MD-10-30 freighters",
+            "Two-crew glass flight deck, with or without HUD",
+            "Systems viewer, failures and Shared Cockpit",
+            "Does not include the Premium DC-10s or their equipment",
         ],
     },
     EditionDef {
         id: "t-38",
         family: "t38",
-        name: "T-38 Talon",
-        chip: "T-38",
+        name: "T-38A/C Talon",
+        chip: "T-38A/C",
         entitlement: "aerodynamics-t38c",
         slug: Some("t-38"),
         price_cents: 2999,
         owner_price: None,
-        includes: &["T-38A/C Talon Professional"],
+        includes: &["T-38A and T-38C Talon", "USAF supersonic trainer"],
     },
     EditionDef {
         id: "t-38n",
@@ -115,7 +122,7 @@ pub const EDITIONS: &[EditionDef] = &[
         slug: Some("t-38n"),
         price_cents: 2999,
         owner_price: None,
-        includes: &["T-38N / F-5B Professional"],
+        includes: &["T-38N Talon", "F-5B Freedom Fighter"],
     },
 ];
 
@@ -127,9 +134,9 @@ pub const BUNDLES: &[BundleDef] = &[
         editions: &["dc10-premium", "md10"],
         price_cents: 8999,
         includes: &[
-            "DC-10 Premium",
-            "MD-10 freighter",
-            "Every future DC-10 family update",
+            "DC-10 Premium and the MD-10",
+            "Every variant and all Professional equipment",
+            "Systems viewer, failures and Shared Cockpit",
         ],
     },
     BundleDef {
@@ -138,7 +145,7 @@ pub const BUNDLES: &[BundleDef] = &[
         name: "T-38 Family Bundle",
         editions: &["t-38", "t-38n"],
         price_cents: 5499,
-        includes: &["T-38A/C Talon Professional", "T-38N / F-5B Professional"],
+        includes: &["T-38A/C Talon", "T-38N and F-5B"],
     },
 ];
 
@@ -147,7 +154,10 @@ pub const FAMILIES: &[FamilyDef] = &[
         id: "dc10",
         name: "DC-10 Family",
         developer: "Infinity Simulations",
-        description: "The trijet, three ways: the free base DC-10, a Premium edition with the full systems and equipment, and the MD-10 freighter.",
+        description: "The DC-10 is free to fly: the -30 passenger and freighter, the fire tanker and the KC-10A, no account needed. \
+                      DC-10 Premium adds every other DC-10 (the -10, -15, -40 and KDC-10) and the Professional equipment. \
+                      The MD-10 is its own aircraft: the two-crew glass freighter conversion, without the Premium DC-10s. \
+                      Either one unlocks the Systems viewer, failures and Shared Cockpit. Want both? Take the Complete Bundle.",
         lead_slug: "dc-10",
         editions: &["dc10-base", "dc10-premium", "md10"],
         bundles: &["dc10-complete"],
@@ -155,19 +165,31 @@ pub const FAMILIES: &[FamilyDef] = &[
         badges: &["New"],
         compare: &[
             CompareRowDef {
-                feature: "Base DC-10 airframe",
-                columns: &["dc10-base", "dc10-premium", "dc10-complete"],
+                feature: "DC-10-30, fire tanker and KC-10A",
+                columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
             },
             CompareRowDef {
-                feature: "Premium systems & equipment",
+                feature: "DC-10-10, -15, -40 and KDC-10",
                 columns: &["dc10-premium", "dc10-complete"],
             },
             CompareRowDef {
-                feature: "MD-10 freighter variant",
+                feature: "Professional equipment (INS, FMS, digital instruments, EGPWS)",
+                columns: &["dc10-premium", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "MD-10-10 and MD-10-30 freighters",
                 columns: &["md10", "dc10-complete"],
             },
             CompareRowDef {
-                feature: "Shared Cockpit and the Systems viewer",
+                feature: "Systems viewer",
+                columns: &["dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "Failures: random and per system",
+                columns: &["dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "Shared Cockpit",
                 columns: &["dc10-premium", "md10", "dc10-complete"],
             },
         ],
@@ -176,12 +198,26 @@ pub const FAMILIES: &[FamilyDef] = &[
         id: "t38",
         name: "T-38 Family",
         developer: "Aerodynamics",
-        description: "The supersonic trainer, plus the T-38N and F-5B. Buy either, or both together for less.",
+        description: "Two packages: the T-38A/C Talon, the USAF's supersonic trainer, and the T-38N with the F-5B. \
+                      Pick the one you want, or take both in the Family Bundle.",
         lead_slug: "t-38",
         editions: &["t-38", "t-38n"],
         bundles: &["t38-complete"],
-        family_page: false,
+        family_page: true,
         badges: &[],
-        compare: &[],
+        compare: &[
+            CompareRowDef {
+                feature: "T-38A and T-38C Talon",
+                columns: &["t-38", "t38-complete"],
+            },
+            CompareRowDef {
+                feature: "T-38N Talon",
+                columns: &["t-38n", "t38-complete"],
+            },
+            CompareRowDef {
+                feature: "F-5B Freedom Fighter",
+                columns: &["t-38n", "t38-complete"],
+            },
+        ],
     },
 ];

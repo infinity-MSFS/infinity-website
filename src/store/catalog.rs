@@ -511,7 +511,13 @@ mod tests {
                 .map(|(f, e)| (f.id.as_str(), e.id.as_str())),
             Some(("dc10", "md10"))
         );
-        assert!(catalog.family_page_for_slug("t-38").is_none());
+        // The T-38s open their family page too, to pick a package or both.
+        assert_eq!(
+            catalog
+                .family_page_for_slug("t-38n")
+                .map(|(f, e)| (f.id.as_str(), e.id.as_str())),
+            Some(("t38", "t-38n"))
+        );
         assert_eq!(
             catalog
                 .edition_for_entitlement("aerodynamics-md10")

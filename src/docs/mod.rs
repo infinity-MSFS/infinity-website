@@ -10,6 +10,7 @@ mod gauges_systems;
 mod getting_started;
 mod io;
 mod map_view;
+mod modding;
 mod network;
 mod nvg;
 mod page;
@@ -21,10 +22,10 @@ mod vfx;
 
 pub use page::DocArticle;
 
-const CATEGORY_ORDER: [&str; 3] = ["Guide", "Reference", "Modules"];
+const CATEGORY_ORDER: [&str; 4] = ["Guide", "Reference", "Modules", modding::CATEGORY];
 
 pub fn library() -> Vec<Doc> {
-    vec![
+    let mut docs = vec![
         getting_started::doc(),
         build_tools::doc(),
         api_overview::doc(),
@@ -41,7 +42,9 @@ pub fn library() -> Vec<Doc> {
         vfx::doc(),
         nvg::doc(),
         simconnect::doc(),
-    ]
+    ];
+    docs.extend(modding::docs());
+    docs
 }
 
 pub fn groups(docs: &[Doc]) -> Vec<SelectGroup> {

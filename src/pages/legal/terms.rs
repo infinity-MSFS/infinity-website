@@ -11,8 +11,8 @@ use super::{Callout, External, Internal, Lead, LegalPage, List, ListItem, P, Sec
 use crate::brand::PUBLISHER;
 use crate::nav;
 
-const TERMS_VERSION: &str = "1.0";
-const TERMS_EFFECTIVE: &str = "20 September 2026";
+const TERMS_VERSION: &str = "1.1";
+const TERMS_EFFECTIVE: &str = "13 December 2026";
 
 #[component]
 pub fn Terms() -> impl IntoView {
@@ -78,9 +78,9 @@ pub fn Terms() -> impl IntoView {
 
             <Section n="4" anchor="buying" title="Buying aircraft">
                 <P>
-                    "Prices are shown on each aircraft's page and include any applicable tax at checkout. Payment is taken by Lemon Squeezy, our merchant of record — your statement will show a charge beginning "
+                    "Prices are shown on each aircraft's page and include any applicable tax at checkout. Payment is taken by our merchant of record, Lemon Squeezy or Link, as named on your receipt. A Lemon Squeezy charge begins "
                     <code>"LEMSQZY*"</code>
-                    "."
+                    " on your statement."
                 </P>
                 <P>
                     "A purchase gives you a licence to use that aircraft, not ownership of it. Once your payment clears, the aircraft appears on your account and the Manager can install it. This can take a few minutes."
@@ -164,7 +164,7 @@ pub fn Terms() -> impl IntoView {
 
             <Section n="10" anchor="suspension" title="Suspension and termination">
                 <P>
-                    "We may suspend or close an account that breaches these terms or the EULA, or where we reasonably suspect fraud. Where it's proportionate we'll warn you first and give you a chance to put it right, and we'll tell you the reason."
+                    "We may suspend or close an account that breaches these terms or the EULA, or where we reasonably suspect fraud or refund abuse. Where it's proportionate we'll warn you first and give you a chance to put it right, and we'll tell you the reason."
                 </P>
                 <P>
                     "If we close your account for a breach, aircraft you've already bought are not refunded — see section 13 of the "

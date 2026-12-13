@@ -17,6 +17,7 @@ use super::{Store, use_store};
 use crate::api::{self, CartQuote, CheckoutError, QuoteLine};
 use crate::auth::{Auth, use_auth};
 use crate::components::EYEBROW;
+use crate::nav;
 use crate::state::use_catalog;
 
 const STEPS: &[&str] = &["Review", "Redirect"];
@@ -242,6 +243,16 @@ fn CheckoutFlow() -> impl IntoView {
                                 "Turn off test mode to check out."
                             </p>
                         </Show>
+                        <p class="text-center text-xs text-white/40">
+                            "Once an aircraft is downloaded or unlocked, the sale is final. Faulty aircraft may be refunded. "
+                            <a
+                                href=nav::LEGAL_REFUNDS
+                                target="_blank"
+                                class="text-white/60 underline underline-offset-2 hover:text-white/80"
+                            >
+                                "Refund policy"
+                            </a>
+                        </p>
                         <p class="flex items-center justify-center gap-1.5 text-xs text-white/40">
                             <Icon icon=icons::SHIELD_CHECK class="h-3.5 w-3.5" />
                             {PROCESSOR_NOTE}

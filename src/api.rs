@@ -1280,6 +1280,136 @@ pub async fn unban_user(token: &str, sub: &str) -> Result<Vec<String>, String> {
     .map(|unbanned| unbanned.unbanned)
 }
 
+// --- Refund evidence (developer-gated) -----------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct OrderRefund {
+    /// `refund`, `partial` or `dispute`.
+    pub kind: String,
+    pub at: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuyerOrder {
+    pub provider: String,
+    pub order_id: String,
+    #[serde(default)]
+    pub order_number: Option<String>,
+    #[serde(default)]
+    pub names: Vec<String>,
+    pub at: String,
+    #[serde(default)]
+    pub refund: Option<OrderRefund>,
+    #[serde(default)]
+    pub delivered_at: Option<String>,
+    /// What the policy says of a change-of-mind refund: `refunded`, `final`,
+    /// `final_recent`, `open`, `closed` or `unknown` (the worker's `purchases.ts`).
+    pub standing: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct BuyerDelivery {
+    pub product: String,
+    /// `download` or `unlock`.
+    pub kind: String,
+    pub first: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct BuyerAccount {
+    pub sub: String,
+    #[serde(default)]
+    pub email: Option<String>,
+    pub banned: bool,
+    pub refunds: u32,
+    pub disputes: u32,
+    #[serde(default)]
+    pub orders: Vec<BuyerOrder>,
+    #[serde(default)]
+    pub deliveries: Vec<BuyerDelivery>,
+}
+
+/// Every account behind an email address or Auth0 user id, with its orders.
+pub async fn buyer(token: &str, user: &str) -> Result<Vec<BuyerAccount>, String> {
+    #[derive(Deserialize)]
+    struct Found {
+        accounts: Vec<BuyerAccount>,
+    }
+
+    let encoded = String::from(js_sys::encode_uri_component(user));
+    get_json::<Found>(
+        WORKER_URL,
+        &format!("/v1/admin/purchases?user={encoded}"),
+        Some(token),
+    )
+    .await
+    .map(|found| found.accounts)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefundedOrder {
+    pub kind: String,
+    pub at: String,
+    #[serde(default)]
+    pub delivered_at: Option<String>,
+    #[serde(default)]
+    pub names: String,
+}
+
+/// A buyer who has had money back. Partial refunds are listed, not counted.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefundedBuyer {
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub subs: Vec<String>,
+    pub refunds: u32,
+    pub disputes: u32,
+    pub after_delivery: u32,
+    pub orders: Vec<RefundedOrder>,
+    pub banned: bool,
+}
+
+/// Everyone refunded, most refunds first.
+pub async fn refunded_buyers(token: &str) -> Result<Vec<RefundedBuyer>, String> {
+    #[derive(Deserialize)]
+    struct Listing {
+        buyers: Vec<RefundedBuyer>,
+    }
+
+    get_json::<Listing>(WORKER_URL, "/v1/admin/refunds", Some(token))
+        .await
+        .map(|listing| listing.buyers)
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RefundImport {
+    pub last_page: u32,
+    pub added: u32,
+}
+
+/// Bring in one page of Lemon Squeezy's own refund history. Safe to repeat.
+pub async fn import_refunds(token: &str, page: u32) -> Result<RefundImport, String> {
+    #[derive(Serialize)]
+    struct Body {
+        page: u32,
+    }
+
+    post_json(
+        WORKER_URL,
+        "/v1/admin/refunds/import",
+        token,
+        &Body { page },
+        "Couldn't import from Lemon Squeezy",
+    )
+    .await
+    .map_err(|(_, message)| message)
+}
+
 // --- Discord account linking -------------------------------------------------
 
 pub async fn discord_link(token: &str) -> Result<DiscordLink, String> {

@@ -373,14 +373,14 @@ pub fn PurchaseSuccess() -> impl IntoView {
                     </div>
                 </section>
 
-                // The refund window starts here and this is the one moment the
-                // buyer is provably reading. Also heads off the "I don't
+                // The sale becomes final at delivery, and this is the one moment
+                // before it that the buyer is provably reading. Also heads off the "I don't
                 // recognise this charge" dispute, since the descriptor isn't
                 // our name.
                 <div class="max-w-2xl space-y-2 text-xs leading-relaxed font-light text-white/50">
                     <p>
                         <span class="font-normal text-white/75">"Changed your mind?"</span>
-                        " Full refund within 14 days of this purchase, as long as you haven't installed the aircraft yet. If the aircraft turns out to be faulty or not as described, there's no time limit and no install condition on that. "
+                        " You can cancel within 14 days for a full refund, up until it's downloaded or unlocked in Infinity Manager. After that the sale is final. Faulty aircraft may be refunded. "
                         <a href=nav::LEGAL_REFUNDS class=LINK>
                             "Refund policy"
                         </a>

@@ -134,10 +134,6 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
     let auth = use_auth();
     let checkout_error = RwSignal::new(None::<String>);
     let checkout_pending = RwSignal::new(false);
-    // Gates the Purchase button. Its evidentiary value needs the worker to
-    // store the acknowledgement against the order — until it does, this is a
-    // disclosure control only.
-    let ack_policy = RwSignal::new(false);
 
     let entitlements = StoredValue::new_local(product.entitlements());
     let owned = Signal::derive(move || {
@@ -381,39 +377,16 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
                                                 .into_any();
                                         }
                                         view! {
-                                            <label class="mb-3 flex cursor-pointer items-start gap-2.5 text-xs text-white/50 select-none">
-                                                <input
-                                                    type="checkbox"
-                                                    prop:checked=move || ack_policy.get()
-                                                    on:change=move |ev| {
-                                                        ack_policy.set(event_target_checked(&ev))
-                                                    }
-                                                    class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-white/20 bg-white/5 accent-accent-600"
-                                                />
-                                                <span>
-                                                    "I've read the "
-                                                    <a href=nav::LEGAL_REFUNDS class=LINK>
-                                                        "refund policy"
-                                                    </a>
-                                                    " and understand this is a licence to use the aircraft, not a transfer of ownership."
-                                                </span>
-                                            </label>
-                                            <div title=move || {
-                                                (!ack_policy.get())
-                                                    .then_some("Please confirm you've read the refund policy")
-                                            }>
-                                                <Button
-                                                    variant=Variant::Solid
-                                                    size=Size::Lg
-                                                    icon=icons::SHOPPING_CART
-                                                    full_width=true
-                                                    loading=checkout_pending
-                                                    disabled=Signal::derive(move || !ack_policy.get())
-                                                    on_click=Callback::new(purchase)
-                                                >
-                                                    "Purchase"
-                                                </Button>
-                                            </div>
+                                            <Button
+                                                variant=Variant::Solid
+                                                size=Size::Lg
+                                                icon=icons::SHOPPING_CART
+                                                full_width=true
+                                                loading=checkout_pending
+                                                on_click=Callback::new(purchase)
+                                            >
+                                                "Purchase"
+                                            </Button>
                                         }
                                             .into_any()
                                     }}
@@ -475,7 +448,7 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
                             </p>
                             <p>
                                 <span class="text-white/60">"Refunds:"</span>
-                                " full refund within 14 days of purchase, as long as you haven't installed the aircraft yet, and subject to the conditions in our refund policy. Faulty or not as described? No time limit — we'll fix it or refund it. Your statutory rights are not affected. "
+                                " once you've downloaded the aircraft, the sale is final. Before that, you can cancel within 14 days for a full refund. Faulty aircraft may be refunded. Your statutory rights are not affected. "
                                 <a href=nav::LEGAL_REFUNDS class=LINK>
                                     "Read the full refund policy"
                                 </a>

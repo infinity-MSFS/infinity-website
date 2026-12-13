@@ -180,7 +180,7 @@ fn StandardSections(company: String) -> impl IntoView {
         <div class=CLAUSE>
             <h3 class=HEADING>"8. REFUNDS"</h3>
             <p>
-                "Your purchase of the Add-on is a separate transaction from this license. It is made through our authorised reseller and merchant of record, currently Lemon Squeezy. Refunds, and the time limits that apply to them, are set out in full in the "
+                "Your purchase of the Add-on is a separate transaction from this license. It is made through our authorised reseller and merchant of record, Lemon Squeezy or Link, as named on your receipt. Refunds, and the time limits that apply to them, are set out in full in the "
                 <Internal href=nav::LEGAL_REFUNDS>"Infinity Refund Policy"</Internal>
                 ". That document is authoritative on refunds; nothing in this EULA limits it, and where the two differ the Refund Policy governs. Nothing in this EULA affects any refund, cancellation, withdrawal or conformity right you have under the consumer law of the country where you live."
             </p>

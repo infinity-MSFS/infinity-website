@@ -10,8 +10,8 @@ use super::{Callout, External, Internal, Lead, LegalPage, List, ListItem, P, Sec
 use crate::brand::PUBLISHER;
 use crate::nav;
 
-const PRIVACY_VERSION: &str = "1.0";
-const PRIVACY_EFFECTIVE: &str = "20 September 2026";
+const PRIVACY_VERSION: &str = "1.1";
+const PRIVACY_EFFECTIVE: &str = "13 December 2026";
 
 #[component]
 pub fn PrivacyPolicy() -> impl IntoView {
@@ -67,12 +67,18 @@ pub fn PrivacyPolicy() -> impl IntoView {
                     " scopes, so Auth0 gives us your email address, your display name and your profile picture, plus an account identifier. Auth0 also stores which aircraft you own, as permissions on your account, and holds your password if you signed up with one rather than with Google, Microsoft, Discord, GitHub, Facebook, Apple or X. Your session is kept in your browser's local storage so you stay signed in."
                 </P>
                 <P>
-                    <strong>"Your purchases (Lemon Squeezy)."</strong>
-                    " Lemon Squeezy is the merchant of record and takes the payment. We pass it your email address and name to pre-fill the checkout, and it tells us which order belongs to which account so we can grant the aircraft. "
+                    <strong>"Your purchases (Lemon Squeezy or Link)."</strong>
+                    " The merchant of record, Lemon Squeezy or Link (run by Stripe), takes the payment. We pass it your email address and name to pre-fill the checkout, and it tells us which order belongs to which account, and the email address on the receipt, so we can grant the aircraft. "
                     <strong>
                         "We never receive or store your card number, and we do not have access to your payment method."
                     </strong>
-                    " Lemon Squeezy holds your billing address and tax location; we don't."
+                    " The merchant of record holds your billing address and tax location; we don't."
+                </P>
+                <P>
+                    <strong>"Your order record."</strong>
+                    " For each order we keep what you bought, whether it was refunded or disputed, and when the aircraft was first and most recently downloaded or unlocked on your account. We use it to apply the "
+                    <Internal href=nav::LEGAL_REFUNDS>"Refund Policy"</Internal>
+                    ", including the limit of one voluntary refund per customer, and to answer payment disputes."
                 </P>
                 <P>
                     <strong>"Support requests."</strong>
@@ -137,12 +143,12 @@ pub fn PrivacyPolicy() -> impl IntoView {
                         " (Okta) — sign-in, accounts and entitlements."
                     </ListItem>
                     <ListItem>
-                        <strong>"Lemon Squeezy"</strong>
-                        " — merchant of record, payments, tax and receipts."
+                        <strong>"Lemon Squeezy"</strong> " and " <strong>"Link"</strong>
+                        " (Stripe) — merchants of record, payments, tax and receipts."
                     </ListItem>
                     <ListItem>
                         <strong>"Cloudflare"</strong>
-                        " — hosting for this website and our API worker."
+                        " — hosting for this website and our API worker, and sending our automated emails."
                     </ListItem>
                     <ListItem>
                         <strong>"Fly.io"</strong>
@@ -169,7 +175,7 @@ pub fn PrivacyPolicy() -> impl IntoView {
                     </ListItem>
                     <ListItem>
                         <strong>"Order and refund records"</strong>
-                        " — for as long as tax and accounting law requires, typically several years, and after a refund. We can't delete these on request."
+                        " — including when an aircraft was delivered, for as long as tax and accounting law requires, typically several years, and after a refund. We can't delete these on request."
                     </ListItem>
                     <ListItem>
                         <strong>"Support conversations"</strong>

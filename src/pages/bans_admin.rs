@@ -10,14 +10,15 @@
 use infinity_ui::prelude::*;
 use leptos::task::spawn_local;
 
+use super::refund_evidence::{BuyerLookup, RefundHistory};
 use crate::api::{self, Ban};
 use crate::auth::use_auth;
 use crate::components::{EYEBROW, SectionLabel};
 
-const TAG: &str = "font-mono text-[11px] tracking-[0.2em] uppercase";
+pub(super) const TAG: &str = "font-mono text-[11px] tracking-[0.2em] uppercase";
 
 /// "2026-11-28 19:04 UTC" from an ISO timestamp.
-fn stamp(iso: &str) -> String {
+pub(super) fn stamp(iso: &str) -> String {
     let chars: Vec<char> = iso.chars().collect();
     if chars.len() < 16 {
         return iso.to_string();
@@ -152,6 +153,18 @@ fn Bans() -> impl IntoView {
         });
     };
 
+    let form = NodeRef::<leptos::html::Section>::new();
+    // "Ban" on a buyer fills the form in rather than banning outright: the
+    // reason is worth reading over, and the IP choice still has to be made.
+    let pick = Callback::new(move |(who, why): (String, String)| {
+        user.set(who);
+        reason.set(why);
+        notice.set(None);
+        if let Some(form) = form.get_untracked() {
+            form.scroll_into_view();
+        }
+    });
+
     // Derived bans hang off the ban they were matched to; only originals are
     // rows of their own. A derived ban whose original is gone is shown too,
     // or it would be invisible.
@@ -183,8 +196,11 @@ fn Bans() -> impl IntoView {
                     </p>
                 </header>
 
-                <section class="mb-20">
-                    <SectionLabel num="01" label="Ban an account" />
+                <BuyerLookup on_ban=pick />
+                <RefundHistory on_ban=pick />
+
+                <section node_ref=form class="mb-20 scroll-mt-[8rem]">
+                    <SectionLabel num="03" label="Ban an account" />
                     {move || {
                         error
                             .get()
@@ -256,7 +272,7 @@ fn Bans() -> impl IntoView {
                 </section>
 
                 <section class="mb-20">
-                    <SectionLabel num="02" label="Banned accounts" />
+                    <SectionLabel num="04" label="Banned accounts" />
                     {move || {
                         if bans.with(Option::is_none) {
                             return view! {

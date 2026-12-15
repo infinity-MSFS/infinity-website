@@ -16,7 +16,7 @@ mod refund_evidence;
 
 pub use account::UserDashboard;
 pub use aircraft::AircraftListing;
-pub use aircraft_detail::AircraftDetail;
+pub use aircraft_detail::{AircraftDetail, ProductIntro, ProductSections};
 pub use ata::{AtaDocuments, NotFound};
 pub use bans_admin::BansAdmin;
 pub use beta::BetaSignup;

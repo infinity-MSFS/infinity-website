@@ -11,6 +11,46 @@ use super::{TestModeBar, use_store};
 use crate::api::AircraftProduct;
 use crate::components::{EYEBROW, SectionLabel};
 use crate::nav;
+use crate::pages::{ProductIntro, ProductSections};
+use crate::state::{use_catalog, use_storefront_staff};
+
+/// Section numbers, for the sections after the editions.
+const NUMS: [&str; 9] = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
+
+/// A family edition that has its own product copy (description, features,
+/// specs), shown in the package details.
+#[derive(Clone)]
+struct Package {
+    /// The tab label: the edition's chip.
+    label: String,
+    product: AircraftProduct,
+}
+
+fn gallery_items(p: &AircraftProduct) -> Vec<MediaItem> {
+    let mut items: Vec<MediaItem> = p
+        .media
+        .iter()
+        .map(|m| MediaItem {
+            kind: if m.kind == "video" {
+                MediaKind::Video
+            } else {
+                MediaKind::Image
+            },
+            url: m.url.clone(),
+            thumbnail: m.thumbnail.clone(),
+            alt: None,
+        })
+        .collect();
+    if items.is_empty() && !p.card_image.is_empty() {
+        items.push(MediaItem {
+            kind: MediaKind::Image,
+            url: p.card_image.clone(),
+            thumbnail: None,
+            alt: None,
+        });
+    }
+    items
+}
 
 #[component]
 pub fn FamilyPage(
@@ -24,35 +64,6 @@ pub fn FamilyPage(
     let store = use_store();
     let owned = store.owned();
 
-    let gallery: Vec<MediaItem> = product
-        .as_ref()
-        .map(|p| {
-            let mut items: Vec<MediaItem> = p
-                .media
-                .iter()
-                .map(|m| MediaItem {
-                    kind: if m.kind == "video" {
-                        MediaKind::Video
-                    } else {
-                        MediaKind::Image
-                    },
-                    url: m.url.clone(),
-                    thumbnail: m.thumbnail.clone(),
-                    alt: None,
-                })
-                .collect();
-            if items.is_empty() && !p.card_image.is_empty() {
-                items.push(MediaItem {
-                    kind: MediaKind::Image,
-                    url: p.card_image.clone(),
-                    thumbnail: None,
-                    alt: None,
-                });
-            }
-            items
-        })
-        .unwrap_or_default();
-    let gallery = Signal::derive(move || gallery.clone());
     let developer = product
         .as_ref()
         .map(|p| p.developer.clone())
@@ -89,6 +100,54 @@ pub fn FamilyPage(
     let columns = editions.len() + bundles.len();
     let name = family.name.clone();
 
+    // The editions with their own product copy, for the package details.
+    // What the listing shows is what can be detailed here.
+    let staff = use_storefront_staff().get_untracked();
+    let packages: Vec<Package> = use_catalog().0.value.with_untracked(|products| {
+        let products = products.as_deref().unwrap_or_default();
+        editions
+            .iter()
+            .filter_map(|e| {
+                let slug = e.slug.as_deref()?;
+                let product = products.iter().find(|p| p.slug == slug)?;
+                let visible = staff || (product.storefront && !product.dev_only);
+                let has_copy = !product.long_description.is_empty()
+                    || !product.features.is_empty()
+                    || !product.specs.is_empty();
+                (visible && has_copy).then(|| Package {
+                    label: e.chip.clone(),
+                    product: product.clone(),
+                })
+            })
+            .collect()
+    });
+    // The package the URL named, else the family's lead, else the first.
+    let has_package = |slug: &str| packages.iter().any(|p| p.product.slug == slug);
+    let initial = editions
+        .iter()
+        .find(|e| e.id == highlight)
+        .and_then(|e| e.slug.clone())
+        .filter(|s| has_package(s))
+        .or_else(|| product.as_ref().map(|p| p.slug.clone()).filter(|s| has_package(s)))
+        .or_else(|| packages.first().map(|p| p.product.slug.clone()))
+        .unwrap_or_default();
+    let selected = RwSignal::new(initial);
+    let tabs: Vec<TabItem> = packages
+        .iter()
+        .map(|p| TabItem::new(p.product.slug.clone(), p.label.clone()))
+        .collect();
+    let package_count = packages.len();
+    let packages = StoredValue::new(packages);
+    let chosen = Signal::derive(move || {
+        let slug = selected.get();
+        packages.with_value(|ps| ps.iter().find(|p| p.product.slug == slug).cloned())
+    });
+    // The gallery shows the chosen package, or the family's lead product.
+    let lead = StoredValue::new(product);
+    let gallery_product =
+        Signal::derive(move || chosen.get().map(|p| p.product).or_else(|| lead.get_value()));
+    let details_num = if family.compare.is_empty() { 1 } else { 2 };
+
     view! {
         <div class="relative z-10 min-h-screen text-white">
             <div class="mx-auto max-w-6xl px-6 py-10 md:px-10 md:py-14">
@@ -110,7 +169,20 @@ pub fn FamilyPage(
                 <PreviewNotice class="mb-8" />
 
                 <div class="grid items-start gap-12 lg:grid-cols-2 lg:gap-14">
-                    <MediaGallery items=gallery label=name.clone() class="relative z-10" />
+                    {
+                        let label = name.clone();
+                        // Remounted per package, so it starts at the first item.
+                        move || {
+                            let items = gallery_product.get().map(|p| gallery_items(&p)).unwrap_or_default();
+                            view! {
+                                <MediaGallery
+                                    items=Signal::derive(move || items.clone())
+                                    label=label.clone()
+                                    class="relative z-10"
+                                />
+                            }
+                        }
+                    }
                     <div class="relative z-10">
                         <div class="mb-4 flex flex-wrap gap-2">
                             {family
@@ -173,6 +245,37 @@ pub fn FamilyPage(
                             </section>
                         }
                     })}
+
+                {(package_count > 0)
+                    .then(|| {
+                        let nums = [
+                            NUMS[details_num + 1],
+                            NUMS[details_num + 2],
+                            NUMS[details_num + 3],
+                        ];
+                        view! {
+                            <section class="mt-20" id="details">
+                                <SectionLabel num=NUMS[details_num] label="Package details" />
+                                {(package_count > 1)
+                                    .then(|| {
+                                        let tabs = tabs.clone();
+                                        view! {
+                                            <Tabs
+                                                value=selected
+                                                on_change=Callback::new(move |slug: String| selected.set(slug))
+                                                items=Signal::derive(move || tabs.clone())
+                                                class="mb-10"
+                                            />
+                                        }
+                                    })}
+                                {move || {
+                                    chosen
+                                        .get()
+                                        .map(|p| view! { <PackageDetails product=p.product nums=nums /> })
+                                }}
+                            </section>
+                        }
+                    })}
             </div>
 
             <StickyBar top="bottom-0" class="border-t">
@@ -205,6 +308,23 @@ pub fn FamilyPage(
                     </Button>
                 </div>
             </StickyBar>
+        </div>
+    }
+}
+
+/// One package's product copy, as its own product page had it.
+#[component]
+fn PackageDetails(product: AircraftProduct, nums: [&'static str; 3]) -> impl IntoView {
+    let eula_open = RwSignal::new(false);
+    view! {
+        <div>
+            <h2 class="text-3xl leading-[1.05] font-extralight tracking-tight md:text-4xl">
+                {product.name.clone()}
+            </h2>
+            <div class="max-w-3xl">
+                <ProductIntro product=product.clone() />
+            </div>
+            <ProductSections product=product nums=nums eula_open=eula_open />
         </div>
     }
 }

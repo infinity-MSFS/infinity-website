@@ -53,12 +53,11 @@ pub fn AircraftListing() -> impl IntoView {
                         <div class="max-w-3xl">
                             <p class=cn!("mb-10", EYEBROW)>"Infinity / Aircraft"</p>
                             <h1 class="text-5xl leading-[1.02] font-extralight tracking-tight md:text-7xl">
-                                "Hand-built aircraft."
-                                <br />
-                                <span class="font-semibold text-accent-300">"Free updates included."</span>
+                                "Hand-built "
+                                <span class="font-semibold text-accent-300">"aircraft."</span>
                             </h1>
                             <p class="mt-8 max-w-xl border-l border-accent-400/40 pl-5 text-base leading-relaxed font-light text-white/65 md:text-lg">
-                                "High-fidelity aircraft for Microsoft Flight Simulator, built by hand and supported with free updates through the Infinity Manager."
+                                "High-fidelity aircraft for Microsoft Flight Simulator, built by hand and kept up to date through the Infinity Manager."
                             </p>
                         </div>
                         <dl class="flex shrink-0 gap-10 font-mono text-[11px] md:flex-col md:gap-4 md:text-right">

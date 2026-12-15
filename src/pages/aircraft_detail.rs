@@ -213,14 +213,9 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
         });
     };
 
-    // A product with a web manual (crate::manual::links) links to it. Every
-    // other Infinity aircraft carries its manual in the in-sim EFB, so the
-    // manual surfaces show by default; `manual_location()` is `None` only for
-    // a product that opts out with `manualLocation: ""`. A missing
-    // `tutorialUrl` still drops the tutorials row.
+    // The manual perk, as `ProductSections` decides its manual row.
     let web_manual = manual::manual_link_for_product(&product.slug);
-    let manual_location = product.manual_location().map(str::to_string);
-    let show_manual = web_manual.is_some() || manual_location.is_some();
+    let show_manual = web_manual.is_some() || product.manual_location().is_some();
     let go = nav::use_go();
 
     view! {
@@ -265,40 +260,7 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
                         <h1 class="text-4xl leading-[1.02] font-extralight tracking-tight md:text-6xl">
                             {product.name.clone()}
                         </h1>
-                        <p class="mt-3 text-base font-light text-white/55">
-                            "by "
-                            <span class="font-medium text-accent-300">{product.developer.clone()}</span>
-                        </p>
-                        {product
-                            .collaborators
-                            .clone()
-                            .map(|c| {
-                                view! { <p class="mt-1 font-mono text-[11px] text-white/40">{c}</p> }
-                            })}
-                        {product
-                            .platform_note
-                            .clone()
-                            .filter(|note| !note.is_empty())
-                            .map(|note| {
-                                view! {
-                                    <p class="mt-5 border-l border-amber-400/60 pl-4 text-sm font-light text-amber-200/90">
-                                        {note}
-                                    </p>
-                                }
-                            })}
-
-                        <div class="mt-8 space-y-4 border-l border-accent-400/40 pl-5">
-                            {product
-                                .long_description
-                                .clone()
-                                .into_iter()
-                                .map(|para| {
-                                    view! {
-                                        <p class="leading-relaxed font-light text-white/70">{para}</p>
-                                    }
-                                })
-                                .collect_view()}
-                        </div>
+                        <ProductIntro product=product.clone() />
 
                         <div class="mt-10 mb-6 border-t border-white/15 pt-5">
                             <p class=cn!("mb-2", EYEBROW)>"Price"</p>
@@ -480,148 +442,214 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
                     </div>
                 </div>
 
-                {(!product.features.is_empty())
-                    .then(|| {
-                        view! {
-                            <section class="mt-24">
-                                <SectionLabel num="01" label="Features" />
-                                <ul class="grid gap-x-10 md:grid-cols-2 lg:grid-cols-3">
-                                    {product
-                                        .features
-                                        .clone()
-                                        .into_iter()
-                                        .enumerate()
-                                        .map(|(i, feature)| {
-                                            view! {
-                                                <li class="flex gap-4 border-t border-white/10 py-4">
-                                                    <span class="pt-0.5 font-mono text-[11px] text-accent-400/80">
-                                                        {format!("{:02}", i + 1)}
-                                                    </span>
-                                                    <span class="text-sm leading-relaxed font-light text-white/80">
-                                                        {feature}
-                                                    </span>
-                                                </li>
-                                            }
-                                        })
-                                        .collect_view()}
-                                </ul>
-                            </section>
-                        }
-                    })}
+                <ProductSections product=product.clone() eula_open=eula_open />
+            </div>
+        </div>
+    }
+}
 
-                {(!product.specs.is_empty())
-                    .then(|| {
-                        view! {
-                            <section class="mt-20">
-                                <SectionLabel num="02" label="Specifications" />
-                                <dl class="grid grid-cols-2 gap-x-10 lg:grid-cols-4">
-                                    {product
-                                        .specs
-                                        .clone()
-                                        .into_iter()
-                                        .map(|spec| {
-                                            view! {
-                                                <div class="flex flex-col-reverse border-t border-white/10 pt-4 pb-8">
-                                                    <dt class="mt-1 font-mono text-[11px] tracking-[0.2em] text-white/45 uppercase">
-                                                        {spec.label}
-                                                    </dt>
-                                                    <dd class="text-2xl font-light tracking-tight md:text-3xl">
-                                                        {spec.value}
-                                                    </dd>
-                                                </div>
-                                            }
-                                        })
-                                        .collect_view()}
-                                </dl>
-                            </section>
-                        }
-                    })}
+/// Who makes the product, its platform note and its long description: the
+/// copy under the name on the product page and in a family page's package
+/// details. The caller renders the name.
+#[component]
+pub fn ProductIntro(product: AircraftProduct) -> impl IntoView {
+    view! {
+        <p class="mt-3 text-base font-light text-white/55">
+            "by "
+            <span class="font-medium text-accent-300">{product.developer.clone()}</span>
+        </p>
+        {product
+            .collaborators
+            .clone()
+            .map(|c| {
+                view! { <p class="mt-1 font-mono text-[11px] text-white/40">{c}</p> }
+            })}
+        {product
+            .platform_note
+            .clone()
+            .filter(|note| !note.is_empty())
+            .map(|note| {
+                view! {
+                    <p class="mt-5 border-l border-amber-400/60 pl-4 text-sm font-light text-amber-200/90">
+                        {note}
+                    </p>
+                }
+            })}
 
-                <section class="mt-20">
-                    <SectionLabel num="03" label="Support" />
-                    <div class="border-b border-white/10">
-                        <SupportRow
-                            title="Discord Server"
-                            copy="Join our community for support, updates, and discussions."
-                            href=product.support_discord_url.clone()
-                            action="Join Discord"
-                            external=true
-                        />
-                        {product
-                            .tutorial_url
-                            .clone()
-                            .map(|url| {
-                                view! {
-                                    <SupportRow
-                                        title="Video Tutorials"
-                                        copy="Step-by-step tutorials and flight demonstrations."
-                                        href=Some(url)
-                                        action="Watch tutorials"
-                                        external=true
-                                    />
-                                }
-                            })}
-                        {show_manual
-                            .then(|| match (web_manual.clone(), manual_location.clone()) {
-                                (Some(href), _) => {
+        <div class="mt-8 space-y-4 border-l border-accent-400/40 pl-5">
+            {product
+                .long_description
+                .clone()
+                .into_iter()
+                .map(|para| {
+                    view! {
+                        <p class="leading-relaxed font-light text-white/70">{para}</p>
+                    }
+                })
+                .collect_view()}
+        </div>
+    }
+}
+
+/// Features, specifications, support and the EULA: the product page below
+/// its fold, and a family page's package details. `nums` are the three
+/// section numbers; `eula_open` opens the EULA, which this renders.
+#[component]
+pub fn ProductSections(
+    product: AircraftProduct,
+    eula_open: RwSignal<bool>,
+    #[prop(default = ["01", "02", "03"])] nums: [&'static str; 3],
+) -> impl IntoView {
+    // A product with a web manual (crate::manual::links) links to it. Every
+    // other Infinity aircraft carries its manual in the in-sim EFB, so the
+    // manual surfaces show by default; `manual_location()` is `None` only for
+    // a product that opts out with `manualLocation: ""`. A missing
+    // `tutorialUrl` still drops the tutorials row.
+    let web_manual = manual::manual_link_for_product(&product.slug);
+    let manual_location = product.manual_location().map(str::to_string);
+    let show_manual = web_manual.is_some() || manual_location.is_some();
+
+    view! {
+        {(!product.features.is_empty())
+            .then(|| {
+                view! {
+                    <section class="mt-24">
+                        <SectionLabel num=nums[0] label="Features" />
+                        <ul class="grid gap-x-10 md:grid-cols-2 lg:grid-cols-3">
+                            {product
+                                .features
+                                .clone()
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, feature)| {
                                     view! {
-                                        <SupportRow
-                                            title="Flight Manual"
-                                            copy="Systems, procedures and limitations, all in the online manual."
-                                            href=Some(href.to_string())
-                                            action="Read the manual"
-                                            external=false
-                                        />
-                                    }
-                                        .into_any()
-                                }
-                                (None, location) => {
-                                    view! {
-                                        <div class=SUPPORT_ROW>
-                                            <h3 class="text-base font-medium">"Flight Manual"</h3>
-                                            <p class="text-sm font-light text-white/55">
-                                                "The full documentation and procedures guide ships inside the aircraft — there is nothing separate to download."
-                                            </p>
-                                            <span class="inline-flex items-center gap-2 font-mono text-[11px] text-accent-300">
-                                                <Icon icon=brand::TABLET class="h-3.5 w-3.5 shrink-0" />
-                                                {location}
+                                        <li class="flex gap-4 border-t border-white/10 py-4">
+                                            <span class="pt-0.5 font-mono text-[11px] text-accent-400/80">
+                                                {format!("{:02}", i + 1)}
                                             </span>
+                                            <span class="text-sm leading-relaxed font-light text-white/80">
+                                                {feature}
+                                            </span>
+                                        </li>
+                                    }
+                                })
+                                .collect_view()}
+                        </ul>
+                    </section>
+                }
+            })}
+
+        {(!product.specs.is_empty())
+            .then(|| {
+                view! {
+                    <section class="mt-20">
+                        <SectionLabel num=nums[1] label="Specifications" />
+                        <dl class="grid grid-cols-2 gap-x-10 lg:grid-cols-4">
+                            {product
+                                .specs
+                                .clone()
+                                .into_iter()
+                                .map(|spec| {
+                                    view! {
+                                        <div class="flex flex-col-reverse border-t border-white/10 pt-4 pb-8">
+                                            <dt class="mt-1 font-mono text-[11px] tracking-[0.2em] text-white/45 uppercase">
+                                                {spec.label}
+                                            </dt>
+                                            <dd class="text-2xl font-light tracking-tight md:text-3xl">
+                                                {spec.value}
+                                            </dd>
                                         </div>
                                     }
-                                        .into_any()
-                                }
-                            })}
-                    </div>
-                </section>
+                                })
+                                .collect_view()}
+                        </dl>
+                    </section>
+                }
+            })}
 
-                <button
-                    type="button"
-                    on:click=move |_| eula_open.set(true)
-                    class="group relative mt-20 flex w-full flex-col items-start gap-1 border-t border-white/15 py-6 text-left transition-colors hover:bg-white/[0.03] md:flex-row md:items-center md:justify-between md:gap-8"
-                >
-                    <HoverRule />
-                    <span>
-                        <span class="block font-mono text-[11px] text-accent-400/80">"Licensing"</span>
-                        <span class="mt-1 block max-w-2xl text-sm font-light text-white/55">
-                            "The terms you agree to when you buy and install this aircraft."
-                        </span>
-                    </span>
-                    <span class="mt-3 flex shrink-0 items-center gap-2 text-lg font-medium md:mt-0">
-                        "End-User License Agreement"
-                        <Icon
-                            icon=icons::ARROW_RIGHT
-                            class="h-4 w-4 transition-transform group-hover:translate-x-1"
-                        />
-                    </span>
-                </button>
+        <section class="mt-20">
+            <SectionLabel num=nums[2] label="Support" />
+            <div class="border-b border-white/10">
+                <SupportRow
+                    title="Discord Server"
+                    copy="Join our community for support, updates, and discussions."
+                    href=product.support_discord_url.clone()
+                    action="Join Discord"
+                    external=true
+                />
+                {product
+                    .tutorial_url
+                    .clone()
+                    .map(|url| {
+                        view! {
+                            <SupportRow
+                                title="Video Tutorials"
+                                copy="Step-by-step tutorials and flight demonstrations."
+                                href=Some(url)
+                                action="Watch tutorials"
+                                external=true
+                            />
+                        }
+                    })}
+                {show_manual
+                    .then(|| match (web_manual.clone(), manual_location.clone()) {
+                        (Some(href), _) => {
+                            view! {
+                                <SupportRow
+                                    title="Flight Manual"
+                                    copy="Systems, procedures and limitations, all in the online manual."
+                                    href=Some(href.to_string())
+                                    action="Read the manual"
+                                    external=false
+                                />
+                            }
+                                .into_any()
+                        }
+                        (None, location) => {
+                            view! {
+                                <div class=SUPPORT_ROW>
+                                    <h3 class="text-base font-medium">"Flight Manual"</h3>
+                                    <p class="text-sm font-light text-white/55">
+                                        "The full documentation and procedures guide ships inside the aircraft — there is nothing separate to download."
+                                    </p>
+                                    <span class="inline-flex items-center gap-2 font-mono text-[11px] text-accent-300">
+                                        <Icon icon=brand::TABLET class="h-3.5 w-3.5 shrink-0" />
+                                        {location}
+                                    </span>
+                                </div>
+                            }
+                                .into_any()
+                        }
+                    })}
             </div>
+        </section>
 
-            <EulaModal
-                product=product.clone()
-                open=eula_open
-                on_close=Callback::new(move |()| eula_open.set(false))
-            />
-        </div>
+        <button
+            type="button"
+            on:click=move |_| eula_open.set(true)
+            class="group relative mt-20 flex w-full flex-col items-start gap-1 border-t border-white/15 py-6 text-left transition-colors hover:bg-white/[0.03] md:flex-row md:items-center md:justify-between md:gap-8"
+        >
+            <HoverRule />
+            <span>
+                <span class="block font-mono text-[11px] text-accent-400/80">"Licensing"</span>
+                <span class="mt-1 block max-w-2xl text-sm font-light text-white/55">
+                    "The terms you agree to when you buy and install this aircraft."
+                </span>
+            </span>
+            <span class="mt-3 flex shrink-0 items-center gap-2 text-lg font-medium md:mt-0">
+                "End-User License Agreement"
+                <Icon
+                    icon=icons::ARROW_RIGHT
+                    class="h-4 w-4 transition-transform group-hover:translate-x-1"
+                />
+            </span>
+        </button>
+
+        <EulaModal
+            product=product.clone()
+            open=eula_open
+            on_close=Callback::new(move |()| eula_open.set(false))
+        />
     }
 }
 

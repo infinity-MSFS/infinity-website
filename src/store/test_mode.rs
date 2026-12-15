@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use infinity_ui::prelude::*;
 
 use super::{Store, use_developer, use_store};
+use crate::state::use_customer_view;
 
 #[component]
 pub fn TestModeBar() -> impl IntoView {
@@ -20,6 +21,7 @@ pub fn TestModeBar() -> impl IntoView {
 #[component]
 fn Bar(store: Store) -> impl IntoView {
     let on = store.test_mode;
+    let customer_view = use_customer_view().0;
 
     // Starts from what the account really owns, so turning it on changes
     // nothing until an edition is flipped.
@@ -62,7 +64,15 @@ fn Bar(store: Store) -> impl IntoView {
                         }}
                     </span>
                 </div>
-                <Switch checked=on on_change=set_mode label="Test mode" />
+                <div class="flex flex-wrap items-center gap-5">
+                    // Turning it on hides this bar; the account menu turns it off.
+                    <Switch
+                        checked=customer_view
+                        on_change=Callback::new(move |on: bool| customer_view.set(on))
+                        label="Customer view"
+                    />
+                    <Switch checked=on on_change=set_mode label="Test mode" />
+                </div>
             </div>
             <Show when=move || on.get()>
                 <div class="flex flex-wrap items-center gap-2">

@@ -54,9 +54,9 @@ impl Catalog {
 
     pub fn listing(&self) -> Signal<Vec<AircraftProduct>> {
         let value = self.0.value;
-        let auth = use_auth();
+        let staff = use_storefront_staff();
         Signal::derive(move || {
-            let staff = auth.entitlements.get().is_developer();
+            let staff = staff.get();
             value.with(|products| {
                 products
                     .as_deref()
@@ -98,7 +98,55 @@ impl Manager {
     }
 }
 
+const CUSTOMER_VIEW_KEY: &str = "infinity.dev.customer-view";
+
+/// A developer's "view as customer" switch: the storefront (the aircraft
+/// listing, product and family pages, the store and its test mode) shows
+/// what a customer sees, released products only and no developer extras.
+/// Only the storefront: admin pages, docs and the account page are
+/// unchanged, and so are the catalog the worker sends and what checkout
+/// allows. Remembered in localStorage.
+#[derive(Clone, Copy)]
+pub struct CustomerView(pub RwSignal<bool>);
+
+pub fn use_customer_view() -> CustomerView {
+    expect_context::<CustomerView>()
+}
+
+/// Whether the storefront shows developer-only things: a developer who
+/// isn't in [`CustomerView`]. Every storefront developer check goes
+/// through here.
+pub fn use_storefront_staff() -> Signal<bool> {
+    let auth = use_auth();
+    let customer = use_customer_view().0;
+    Signal::derive(move || auth.entitlements.with(|e| e.is_developer()) && !customer.get())
+}
+
+fn provide_customer_view() {
+    let storage = || window().local_storage().ok().flatten();
+    let stored = storage()
+        .and_then(|s| s.get_item(CUSTOMER_VIEW_KEY).ok().flatten())
+        .is_some_and(|v| v == "1");
+    let on = RwSignal::new(stored);
+    provide_context(CustomerView(on));
+    Effect::new(move |first: Option<()>| {
+        let on = on.get();
+        // Nothing to write until it changes.
+        if first.is_none() {
+            return;
+        }
+        if let Some(s) = storage() {
+            let _ = if on {
+                s.set_item(CUSTOMER_VIEW_KEY, "1")
+            } else {
+                s.remove_item(CUSTOMER_VIEW_KEY)
+            };
+        }
+    });
+}
+
 pub fn provide_remote_state() {
+    provide_customer_view();
     let catalog = Catalog(Remote::new(), RwSignal::new(false), RwSignal::new(false));
     let manager = Manager(Remote::new());
     provide_context(catalog);

@@ -9,7 +9,7 @@ use crate::background;
 use crate::brand::{COPYRIGHT_YEAR, InfinityMark, PUBLISHER};
 use crate::nav;
 use crate::pages;
-use crate::state::provide_remote_state;
+use crate::state::{provide_remote_state, use_customer_view};
 use crate::store;
 
 #[component]
@@ -240,18 +240,29 @@ fn GithubLink(#[prop(optional)] inline: bool) -> impl IntoView {
 fn AccountControls(#[prop(optional)] inline: bool) -> impl IntoView {
     let go = nav::use_go();
     let auth = use_auth();
+    let customer_view = use_customer_view().0;
 
     let menu_items = Signal::derive(move || {
-        vec![
-            AccountItem::new("dashboard", "Account Dashboard").icon(icons::USER),
+        let mut items = vec![AccountItem::new("dashboard", "Account Dashboard").icon(icons::USER)];
+        // Developers can see the storefront as a customer does.
+        if auth.entitlements.with(|e| e.is_developer()) {
+            items.push(if customer_view.get() {
+                AccountItem::new("customer-view", "Back to Developer View").icon(icons::FLASK_CONICAL)
+            } else {
+                AccountItem::new("customer-view", "View Store as Customer").icon(icons::EYE)
+            });
+        }
+        items.push(
             AccountItem::new("logout", "Sign Out")
                 .icon(icons::LOG_OUT)
                 .tone(Tone::Danger),
-        ]
+        );
+        items
     });
 
     let on_select = Callback::new(move |id: String| match id.as_str() {
         "dashboard" => go.run(nav::USER.to_string()),
+        "customer-view" => customer_view.update(|on| *on = !*on),
         "logout" => auth.logout(),
         _ => {}
     });
@@ -274,12 +285,13 @@ fn AccountControls(#[prop(optional)] inline: bool) -> impl IntoView {
             match auth.user.get() {
                 Some(user) => {
                     let developer = auth.entitlements.get().is_developer();
+                    let badge = if customer_view.get() { "Customer view" } else { "Dev" };
                     view! {
                         <AccountMenu
                             name=user.display_name()
                             email=user.email.clone()
                             picture=user.picture.clone()
-                            badge=developer.then(|| ("Dev".to_string(), Tone::Dev))
+                            badge=developer.then(|| (badge.to_string(), Tone::Dev))
                             items=menu_items
                             on_select=on_select
                             inline=inline

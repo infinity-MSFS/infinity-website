@@ -3,6 +3,8 @@
 //!
 //! Until launch it renders only for developers; see [`use_public`].
 //! Everyone else sees the site as before, Lemon Squeezy buy button included.
+//! A developer can switch to customer view to see the site as everyone else
+//! does ([`crate::state::CustomerView`]).
 //!
 //! The cart lives in localStorage as a list of edition ids, nothing more.
 
@@ -21,7 +23,7 @@ use std::collections::BTreeSet;
 use infinity_ui::prelude::*;
 
 use crate::auth::{Auth, use_auth};
-use crate::state::use_catalog;
+use crate::state::{use_catalog, use_customer_view, use_storefront_staff};
 use catalog::StoreCatalog;
 use pricing::Quote;
 
@@ -43,11 +45,12 @@ pub fn use_public() -> Signal<bool> {
 }
 
 /// Whether the store shows at all. Everything in this module, and every page
-/// that switches to it, goes through here.
+/// that switches to it, goes through here. A developer in customer view
+/// (see [`crate::state::CustomerView`]) sees it only once it's public.
 pub fn use_enabled() -> Signal<bool> {
-    let auth = use_auth();
+    let staff = use_storefront_staff();
     let public = use_public();
-    Signal::derive(move || public.get() || auth.entitlements.with(|e| e.is_developer()))
+    Signal::derive(move || public.get() || staff.get())
 }
 
 const CART_KEY: &str = "infinity.store-concept.cart";
@@ -68,6 +71,7 @@ pub struct Store {
     pub catalog: Memo<StoreCatalog>,
     // Kept here: event handlers can't look contexts up.
     auth: Auth,
+    customer_view: RwSignal<bool>,
 }
 
 impl Store {
@@ -135,8 +139,9 @@ impl Store {
         let auth = self.auth;
         let test_mode = self.test_mode;
         let test_owned = self.test_owned;
+        let customer = self.customer_view;
         Signal::derive(move || {
-            let developer = auth.entitlements.with(|e| e.is_developer());
+            let developer = auth.entitlements.with(|e| e.is_developer()) && !customer.get();
             if developer && test_mode.get() {
                 return test_owned.with(|t| t.iter().cloned().collect());
             }
@@ -163,10 +168,9 @@ impl Store {
 }
 
 /// Whether developer test mode can be used: developers only, whatever
-/// [`use_public`] says.
+/// [`use_public`] says, and not in customer view.
 pub fn use_developer() -> Signal<bool> {
-    let auth = use_auth();
-    Signal::derive(move || auth.entitlements.with(|e| e.is_developer()))
+    use_storefront_staff()
 }
 
 pub fn provide_store() {
@@ -182,6 +186,7 @@ pub fn provide_store() {
         test_mode: RwSignal::new(false),
         test_owned: RwSignal::new(BTreeSet::new()),
         auth: use_auth(),
+        customer_view: use_customer_view().0,
     };
     provide_context(store);
 

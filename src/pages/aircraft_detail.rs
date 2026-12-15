@@ -10,7 +10,7 @@ use crate::brand;
 use crate::components::{EYEBROW, HoverRule, SectionLabel};
 use crate::manual;
 use crate::nav;
-use crate::state::use_catalog;
+use crate::state::{use_catalog, use_storefront_staff};
 use crate::store;
 
 #[component]
@@ -21,14 +21,14 @@ pub fn AircraftDetail() -> impl IntoView {
     let loading = catalog.0.loading();
     let error = catalog.0.error;
     let slug = Signal::derive(move || params.read().get("slug").unwrap_or_default());
-    let staff = use_auth();
+    let staff = use_storefront_staff();
     let store_enabled = store::use_enabled();
     let shop = store::use_store();
     let product = Signal::derive(move || {
-        let developer = staff.entitlements.get().is_developer();
+        let staff = staff.get();
         catalog
             .by_slug(&slug.get())
-            .filter(|p| developer || p.storefront)
+            .filter(|p| staff || (p.storefront && !p.dev_only))
     });
 
     view! {

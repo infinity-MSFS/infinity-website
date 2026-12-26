@@ -4,7 +4,7 @@
 use infinity_ui::prelude::*;
 use infinity_ui::{Align, Column, MediaGallery, MediaItem, MediaKind};
 
-use super::catalog::{Bundle, Edition, Family};
+use super::catalog::{Bundle, Edition, Family, FeatureGroup};
 use super::pricing::{self, Quote, format_cents, format_price};
 use super::widgets::{PreviewNotice, PriceTag, SAVING};
 use super::{TestModeBar, use_store};
@@ -242,6 +242,10 @@ pub fn FamilyPage(
                             <section class="mt-20">
                                 <SectionLabel num="02" label="Compare" />
                                 <CompareTable family=family.clone() />
+                                {(!family.features.is_empty())
+                                    .then(|| {
+                                        view! { <FeatureList groups=family.features.clone() /> }
+                                    })}
                             </section>
                         }
                     })}
@@ -368,6 +372,16 @@ fn EditionColumn(edition: Edition, highlighted: bool) -> impl IntoView {
     let is_owned = Signal::derive(move || owned.with(|o| o.contains(&entitlement)));
     let in_cart = Signal::derive(move || id.with_value(|id| store.contains(id)));
     let free = edition.is_free();
+    // The free edition is out once its product is on the storefront. The
+    // worker's release action does both at once: the aircraft goes to the
+    // Manager's stable channel, and its product onto the storefront.
+    let catalog = use_catalog();
+    let slug = edition.slug.clone();
+    let released = Signal::derive(move || {
+        slug.as_deref()
+            .and_then(|slug| catalog.by_slug(slug))
+            .is_some_and(|p| p.storefront && !p.dev_only)
+    });
 
     view! {
         <div class=move || {
@@ -391,6 +405,20 @@ fn EditionColumn(edition: Edition, highlighted: bool) -> impl IntoView {
             {move || {
                 // The free edition needs no account and isn't sold: it comes
                 // from the Manager.
+                if free && !released.get() {
+                    return view! {
+                        <Button
+                            variant=Variant::Glass
+                            icon=icons::CLOCK
+                            full_width=true
+                            disabled=true
+                            class="!opacity-100"
+                        >
+                            "Coming soon"
+                        </Button>
+                    }
+                        .into_any();
+                }
                 if free {
                     return view! {
                         <Button
@@ -513,6 +541,34 @@ fn BundleColumn(bundle: Bundle) -> impl IntoView {
             }}
             <p class="mt-2 text-center font-mono text-[10px] text-white/35">{names.join(" + ")}</p>
         </div>
+    }
+}
+
+/// The dropdown under the compare table: everything every edition has.
+#[component]
+fn FeatureList(groups: Vec<FeatureGroup>) -> impl IntoView {
+    let groups = StoredValue::new(groups);
+    view! {
+        <Accordion
+            title="Full feature list"
+            summary="What every edition includes"
+            class="mt-6"
+        >
+            <div class="grid gap-x-10 gap-y-2 pt-2 sm:grid-cols-2 lg:grid-cols-3">
+                {groups
+                    .get_value()
+                    .into_iter()
+                    .map(|group| {
+                        view! {
+                            <div>
+                                <h3 class="mb-3 text-sm font-medium text-white">{group.title}</h3>
+                                {bullets(group.items)}
+                            </div>
+                        }
+                    })
+                    .collect_view()}
+            </div>
+        </Accordion>
     }
 }
 

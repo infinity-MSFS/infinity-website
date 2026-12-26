@@ -36,6 +36,12 @@ pub struct CompareRowDef {
     pub columns: &'static [&'static str],
 }
 
+/// A heading and its lines in the family page's full feature list.
+pub struct FeatureGroupDef {
+    pub title: &'static str,
+    pub items: &'static [&'static str],
+}
+
 pub struct FamilyDef {
     pub id: &'static str,
     pub name: &'static str,
@@ -49,6 +55,10 @@ pub struct FamilyDef {
     pub family_page: bool,
     pub badges: &'static [&'static str],
     pub compare: &'static [CompareRowDef],
+    /// The full feature list under the compare table: what every edition
+    /// has, the free one included. What only some editions have belongs in
+    /// `compare`.
+    pub features: &'static [FeatureGroupDef],
 }
 
 pub const EDITIONS: &[EditionDef] = &[
@@ -66,6 +76,9 @@ pub const EDITIONS: &[EditionDef] = &[
         includes: &[
             "DC-10-30 passenger and freighter",
             "DC-10-30 fire tanker and KC-10A",
+            "Complex systems simulation, down to the circuit breakers",
+            "Electronic flight bag with performance, charts and ground ops",
+            "Virtual flight crew",
             "Classic equipment fit",
             "No account needed",
         ],
@@ -98,6 +111,7 @@ pub const EDITIONS: &[EditionDef] = &[
         includes: &[
             "MD-10-10 and MD-10-30 freighters",
             "Two-crew glass flight deck, with or without HUD",
+            "ACARS through Hoppie or SayIntentions",
             "Systems viewer, failures and Shared Cockpit",
             "Does not include the Premium DC-10s or their equipment",
         ],
@@ -165,6 +179,22 @@ pub const FAMILIES: &[FamilyDef] = &[
         badges: &["New"],
         compare: &[
             CompareRowDef {
+                feature: "Complex systems simulation",
+                columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "Electronic flight bag: SimBrief, Navigraph charts, performance",
+                columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "Virtual flight crew",
+                columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "Cargo, passenger, fuel and pushback operations",
+                columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
                 feature: "DC-10-30, fire tanker and KC-10A",
                 columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
             },
@@ -181,6 +211,14 @@ pub const FAMILIES: &[FamilyDef] = &[
                 columns: &["md10", "dc10-complete"],
             },
             CompareRowDef {
+                feature: "KC-10A: ACARS/CPDLC (Hoppie, SayIntentions)",
+                columns: &["dc10-base", "dc10-premium", "md10", "dc10-complete"],
+            },
+            CompareRowDef {
+                feature: "MD-10: ACARS (Hoppie, SayIntentions)",
+                columns: &["md10", "dc10-complete"],
+            },
+            CompareRowDef {
                 feature: "Systems viewer",
                 columns: &["dc10-premium", "md10", "dc10-complete"],
             },
@@ -191,6 +229,64 @@ pub const FAMILIES: &[FamilyDef] = &[
             CompareRowDef {
                 feature: "Shared Cockpit",
                 columns: &["dc10-premium", "md10", "dc10-complete"],
+            },
+        ],
+        features: &[
+            FeatureGroupDef {
+                title: "Integrations",
+                items: &[
+                    "KC-10A: ACARS/CPDLC through Hoppie or SayIntentions",
+                    "GSX Pro: boarding, cargo, services and pushback from the tablet",
+                    "SimBrief: route, fuel and payload from your latest flight plan",
+                    "Navigraph charts with your aircraft on them (Navigraph subscription)",
+                    "Community mods, with a documented modding API",
+                ],
+            },
+            FeatureGroupDef {
+                title: "Controls and setup",
+                items: &[
+                    "Custom keybinds: put any cockpit control on your own buttons and keys",
+                    "Casual or Fully Simulated realism, with a realism rating after the flight",
+                    "Wear and switch positions carried from one flight to the next",
+                    "One-press states from cold and dark to ready for takeoff, plus your own saved states",
+                ],
+            },
+            FeatureGroupDef {
+                title: "Systems",
+                items: &[
+                    "Hydraulics, electrics, fuel and pneumatics simulated as working networks",
+                    "Individual circuit breakers",
+                    "Engines, APU, air conditioning, pressurization, anti-ice and fire protection",
+                    "Autopilot, flight director and autothrottle, with autoland",
+                    "Weather radar and ground proximity warning",
+                ],
+            },
+            FeatureGroupDef {
+                title: "Flight deck and crew",
+                items: &[
+                    "Working flight engineer's station on the DC-10 and KC-10A",
+                    "Virtual first officer and flight engineer: off, manual or automatic",
+                    "Checklists the virtual crew can run with you",
+                    "Choice of classic navigation on the DC-10, including Carousel IV-A and AINS-70",
+                ],
+            },
+            FeatureGroupDef {
+                title: "Electronic flight bag",
+                items: &[
+                    "Takeoff, enroute and landing performance",
+                    "The full flight manual, searchable in the cockpit",
+                    "Web browser, notes and imported PDFs",
+                    "Pair a real tablet or a browser through the Infinity Manager",
+                ],
+            },
+            FeatureGroupDef {
+                title: "Ground handling and tankers",
+                items: &[
+                    "Cargo loaded position by position, passengers seat by seat",
+                    "Ground power, air, stairs, servicing and pushback, with or without GSX",
+                    "KC-10A air refueling: boom, and hose and drogue",
+                    "Fire tanker retardant loading and drops",
+                ],
             },
         ],
     },
@@ -219,5 +315,6 @@ pub const FAMILIES: &[FamilyDef] = &[
                 columns: &["t-38n", "t38-complete"],
             },
         ],
+        features: &[],
     },
 ];

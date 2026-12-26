@@ -79,6 +79,13 @@ pub struct CompareRow {
     pub columns: Vec<String>,
 }
 
+/// A heading and its lines in the family page's full feature list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FeatureGroup {
+    pub title: String,
+    pub items: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Family {
     pub id: String,
@@ -93,6 +100,8 @@ pub struct Family {
     pub family_page: bool,
     pub badges: Vec<String>,
     pub compare: Vec<CompareRow>,
+    /// What every edition has, the free one included.
+    pub features: Vec<FeatureGroup>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -155,6 +164,14 @@ impl StoreCatalog {
                         .map(|r| CompareRow {
                             feature: r.feature.into(),
                             columns: strings(r.columns),
+                        })
+                        .collect(),
+                    features: f
+                        .features
+                        .iter()
+                        .map(|g| FeatureGroup {
+                            title: g.title.into(),
+                            items: strings(g.items),
                         })
                         .collect(),
                 })
@@ -291,6 +308,7 @@ impl StoreCatalog {
                     bundles,
                     badges: Vec::new(),
                     compare: Vec::new(),
+                    features: Vec::new(),
                 });
             }
         }

@@ -61,7 +61,7 @@ pub const SITE_MANUALS: &[SiteManual] = &[
             slug: "t-38",
             aircraft: "T-38A",
         }],
-        draft: true,
+        draft: false,
     },
     SiteManual {
         id: "t38n",
@@ -72,6 +72,8 @@ pub const SITE_MANUALS: &[SiteManual] = &[
             slug: "t-38n",
             aircraft: "T-38N",
         }],
+        // The F-5B's reference speeds and limits aren't confirmed yet; its
+        // limitations page says not to publish them until they are.
         draft: true,
     },
     SiteManual {

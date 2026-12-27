@@ -28,7 +28,7 @@ pub struct Edition {
     pub id: String,
     pub family: String,
     pub name: String,
-    /// Short label for chips ("Premium" rather than "DC-10 Premium").
+    /// Short label, as [`super::builtin::EditionDef::chip`].
     pub chip: String,
     pub entitlement: String,
     /// The catalog product this edition is, when there is one.
@@ -460,7 +460,7 @@ mod tests {
         let catalog = StoreCatalog::build(&parse(DC10));
         assert_eq!(catalog.edition("dc10-premium").unwrap().price_cents, 5499);
         // Copy the catalog doesn't carry is kept.
-        assert_eq!(catalog.edition("dc10-premium").unwrap().chip, "Premium");
+        assert_eq!(catalog.edition("dc10-premium").unwrap().chip, "DC-Premium");
         assert!(!catalog.edition("md10").unwrap().includes.is_empty());
         let t38n = catalog.edition("t-38n").unwrap();
         assert_eq!(t38n.owner_price.as_ref().unwrap().price_cents, 1799);

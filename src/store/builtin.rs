@@ -9,7 +9,8 @@ pub struct EditionDef {
     pub id: &'static str,
     pub family: &'static str,
     pub name: &'static str,
-    /// Short label for chips ("Premium" rather than "DC-10 Premium").
+    /// Short label for the edition selector, the compare table and chips
+    /// ("DC-Premium" rather than "DC-10 Premium").
     pub chip: &'static str,
     pub entitlement: &'static str,
     /// The catalog product this edition is, when there is one.
@@ -87,7 +88,7 @@ pub const EDITIONS: &[EditionDef] = &[
         id: "dc10-premium",
         family: "dc10",
         name: "DC-10 Premium",
-        chip: "Premium",
+        chip: "DC-Premium",
         entitlement: "aerodynamics-dc10-prem",
         slug: None,
         price_cents: 4999,
@@ -103,7 +104,7 @@ pub const EDITIONS: &[EditionDef] = &[
         id: "md10",
         family: "dc10",
         name: "MD-10",
-        chip: "MD-10",
+        chip: "MD-Premium",
         entitlement: "aerodynamics-md10",
         slug: Some("md-10"),
         price_cents: 4999,

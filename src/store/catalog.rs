@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 
 use super::builtin;
-use crate::api::{AircraftProduct, ProductStore};
+use crate::api::{AircraftProduct, ProductStore, SpecItem};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OwnerPrice {
@@ -36,6 +36,16 @@ pub struct Edition {
     pub price_cents: u32,
     pub owner_price: Option<OwnerPrice>,
     pub includes: Vec<String>,
+    /// Built-in package details; the catalog's own copy goes first.
+    pub details: Option<Details>,
+}
+
+/// An edition's package details, as its catalog product would have them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Details {
+    pub description: Vec<String>,
+    pub features: Vec<String>,
+    pub specs: Vec<SpecItem>,
 }
 
 impl Edition {
@@ -57,6 +67,18 @@ impl Edition {
                 price_cents,
             }),
             includes: strings(def.includes),
+            details: def.details.as_ref().map(|d| Details {
+                description: strings(d.description),
+                features: strings(d.features),
+                specs: d
+                    .specs
+                    .iter()
+                    .map(|(label, value)| SpecItem {
+                        label: (*label).into(),
+                        value: (*value).into(),
+                    })
+                    .collect(),
+            }),
         }
     }
 }
@@ -243,6 +265,7 @@ impl StoreCatalog {
                         price_cents: src.price_cents,
                         owner_price,
                         includes: Vec::new(),
+                        details: None,
                     }),
                 }
             }
@@ -462,6 +485,8 @@ mod tests {
         // Copy the catalog doesn't carry is kept.
         assert_eq!(catalog.edition("dc10-premium").unwrap().chip, "DC-Premium");
         assert!(!catalog.edition("md10").unwrap().includes.is_empty());
+        assert!(catalog.edition("dc10-premium").unwrap().details.is_some());
+        assert!(catalog.edition("md10").unwrap().details.is_some());
         let t38n = catalog.edition("t-38n").unwrap();
         assert_eq!(t38n.owner_price.as_ref().unwrap().price_cents, 1799);
         // The free base edition survives, though the catalog doesn't sell it.

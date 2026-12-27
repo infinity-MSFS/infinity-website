@@ -19,6 +19,19 @@ pub struct EditionDef {
     /// Price for owners of `.0`.
     pub owner_price: Option<(&'static str, u32)>,
     pub includes: &'static [&'static str],
+    /// Its package details, for an edition whose copy isn't in the catalog.
+    /// The DC-10 launch puts only the free DC-10's product on the storefront,
+    /// so copy in the MD-10's catalog entry wouldn't show to customers.
+    pub details: Option<DetailsDef>,
+}
+
+/// An edition's package details.
+pub struct DetailsDef {
+    /// One entry per paragraph.
+    pub description: &'static [&'static str],
+    pub features: &'static [&'static str],
+    /// Label and value.
+    pub specs: &'static [(&'static str, &'static str)],
 }
 
 pub struct BundleDef {
@@ -83,6 +96,7 @@ pub const EDITIONS: &[EditionDef] = &[
             "Classic equipment fit",
             "No account needed",
         ],
+        details: None,
     },
     EditionDef {
         id: "dc10-premium",
@@ -99,6 +113,40 @@ pub const EDITIONS: &[EditionDef] = &[
             "Systems viewer, failures and Shared Cockpit",
             "Does not include the MD-10",
         ],
+        details: Some(DetailsDef {
+            description: &[
+                "DC-10 Premium adds the rest of the DC-10 family to the free aircraft: the short-wing DC-10-10, the DC-10-15 for hot and high airfields, the Pratt & Whitney powered DC-10-40, and the KDC-10. They differ where it counts, in their engines, wing, landing gear and fuel tanks, and so in how they fly.",
+                "It also opens the Professional equipment, the upgrades airlines fitted to their DC-10s over the years. Trade the original dials for electronic displays or full flat panels, navigate with an INS-61B or the GPS-based HT-9100, and add TCAS, a terrain display or EGPWS. You choose each item on the cockpit tablet, so your DC-10 can be as original or as modern as you like.",
+                "The Systems viewer shows the hydraulics, electrics, fuel and air at work while you fly. Set up failures yourself or let them surprise you, and share the flight deck with up to two friends in Shared Cockpit. Keep Infinity Manager running and signed in when you fly: it unlocks what you bought.",
+            ],
+            features: &[
+                "Everything in the free DC-10",
+                "DC-10-10 passenger and freighter",
+                "DC-10-10 fire tanker",
+                "DC-10-15, the short-wing DC-10 with more power",
+                "DC-10-40 passenger and freighter with JT9D engines",
+                "DC-10-40 refueler with two wing pods",
+                "KDC-10 with refueling boom and boom operator's station",
+                "Collins INS-61B or GPS-based HT-9100 navigation",
+                "Electronic ADI and HSI, or full flat-panel displays",
+                "Digital engine, fuel and vertical speed instruments",
+                "TCAS, terrain display and EGPWS",
+                "Digital radios and transponder",
+                "Systems viewer with live system diagrams",
+                "Failures: random, scheduled or on demand",
+                "Shared Cockpit for up to three people",
+            ],
+            specs: &[
+                ("Engines, DC-10-10", "3 × CF6-6D"),
+                ("Engines, DC-10-15", "3 × CF6-50C2F"),
+                ("Engines, DC-10-40", "3 × JT9D-59A"),
+                ("Engines, KDC-10", "3 × CF6-50C2"),
+                ("Wingspan, -10 and -15", "155 ft 5 in"),
+                ("Wingspan, -40 and KDC-10", "165 ft 4 in"),
+                ("Fuel Capacity, DC-10-10", "145,400 lb"),
+                ("Fuel Capacity, DC-10-40", "232,500 lb"),
+            ],
+        }),
     },
     EditionDef {
         id: "md10",
@@ -116,6 +164,40 @@ pub const EDITIONS: &[EditionDef] = &[
             "Systems viewer, failures and Shared Cockpit",
             "Does not include the Premium DC-10s or their equipment",
         ],
+        details: Some(DetailsDef {
+            description: &[
+                "The MD-10 is the DC-10's second career: freighters rebuilt with the MD-11's two-crew glass flight deck. You get the short-wing MD-10-10 and the long-wing MD-10-30, each with or without a head-up display for the captain.",
+                "Six display units replace the dials, automatic controllers do the flight engineer's work, and a Pegasus flight management system takes over from the inertial sets. The airframe, engines and systems are still the DC-10's, so it flies like the DC-10 it was built from while you operate it like an MD-11.",
+                "Send your SimBrief route from the tablet to the FMS, and request departure and oceanic clearances by ACARS through Hoppie or SayIntentions. The Systems viewer, failures and Shared Cockpit are included. Keep Infinity Manager running and signed in when you fly: it unlocks what you bought.",
+            ],
+            features: &[
+                "MD-10-10 and MD-10-30 freighters",
+                "Two-crew glass flight deck with six display units",
+                "Captain's head-up display on the HUD versions",
+                "Pegasus flight management system",
+                "Automatic system controllers in place of the flight engineer",
+                "System diagrams and alerts on the flight deck displays",
+                "Autopilot and autothrottle with autoland",
+                "ACARS through Hoppie or SayIntentions, with departure and oceanic clearances",
+                "EGPWS with voice warnings",
+                "Virtual first officer who runs the checklists with you",
+                "Main-deck and lower-hold cargo, loaded position by position",
+                "Electronic flight bag with SimBrief and Navigraph charts",
+                "Systems viewer with live system diagrams",
+                "Failures: random, scheduled or on demand",
+                "Shared Cockpit for up to three people",
+            ],
+            specs: &[
+                ("Engines, MD-10-10", "3 × CF6-6D"),
+                ("Engines, MD-10-30", "3 × CF6-50C2"),
+                ("Max Takeoff Weight, -10", "440,000 lb"),
+                ("Max Takeoff Weight, -30", "580,000 lb"),
+                ("Wingspan, MD-10-10", "155 ft 5 in"),
+                ("Wingspan, MD-10-30", "165 ft 4 in"),
+                ("Fuel Capacity, MD-10-10", "145,400 lb"),
+                ("Fuel Capacity, MD-10-30", "243,200 lb"),
+            ],
+        }),
     },
     EditionDef {
         id: "t-38",
@@ -127,6 +209,7 @@ pub const EDITIONS: &[EditionDef] = &[
         price_cents: 2999,
         owner_price: None,
         includes: &["T-38A and T-38C Talon", "USAF supersonic trainer"],
+        details: None,
     },
     EditionDef {
         id: "t-38n",
@@ -138,6 +221,7 @@ pub const EDITIONS: &[EditionDef] = &[
         price_cents: 2999,
         owner_price: None,
         includes: &["T-38N Talon", "F-5B Freedom Fighter"],
+        details: None,
     },
 ];
 

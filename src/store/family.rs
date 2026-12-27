@@ -4,7 +4,7 @@
 use infinity_ui::prelude::*;
 use infinity_ui::{Align, Column, MediaGallery, MediaItem, MediaKind};
 
-use super::catalog::{Bundle, Edition, Family, FeatureGroup};
+use super::catalog::{Bundle, Details, Edition, Family, FeatureGroup};
 use super::pricing::{self, Quote, format_cents, format_price};
 use super::widgets::{PreviewNotice, PriceTag, SAVING};
 use super::{TestModeBar, use_store};
@@ -29,14 +29,12 @@ struct Choice {
     own: bool,
 }
 
-/// Details for an edition the catalog has no product copy for: what the
-/// edition includes, with the family's support links and license terms.
+/// Details for an edition the catalog has no product copy for: the built-in
+/// write-up, or failing that what the edition includes, with the family's
+/// support links and license terms.
 fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
-    AircraftProduct {
-        // Decides which aircraft the manual link opens on.
-        slug: edition.slug.clone().unwrap_or_else(|| lead.slug.clone()),
-        name: edition.name.clone(),
-        long_description: Vec::new(),
+    let details = edition.details.clone().unwrap_or_else(|| Details {
+        description: Vec::new(),
         // The card also says what an edition leaves out; that isn't a feature.
         features: edition
             .includes
@@ -45,6 +43,14 @@ fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
             .cloned()
             .collect(),
         specs: Vec::new(),
+    });
+    AircraftProduct {
+        // Decides which aircraft the manual link opens on.
+        slug: edition.slug.clone().unwrap_or_else(|| lead.slug.clone()),
+        name: edition.name.clone(),
+        long_description: details.description,
+        features: details.features,
+        specs: details.specs,
         // The license then names the edition instead of the lead product.
         eula_product_ref: None,
         ..lead.clone()
@@ -127,7 +133,7 @@ pub fn FamilyPage(
 
     // The selector's choices: every edition the cards below offer. One the
     // catalog has product copy for, on a product the viewer may see, shows
-    // that; the others show what they include.
+    // that; the others show their built-in write-up.
     let staff = use_storefront_staff().get_untracked();
     let choices: Vec<Choice> = use_catalog().0.value.with_untracked(|products| {
         let products = products.as_deref().unwrap_or_default();

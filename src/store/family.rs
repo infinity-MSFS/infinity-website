@@ -17,13 +17,38 @@ use crate::state::{use_catalog, use_storefront_staff};
 /// Section numbers, for the sections after the editions.
 const NUMS: [&str; 9] = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
 
-/// A family edition that has its own product copy (description, features,
-/// specs), shown in the package details.
+/// An edition as the page's selector offers it.
 #[derive(Clone)]
-struct Package {
-    /// The tab label: the edition's chip.
-    label: String,
-    product: AircraftProduct,
+struct Choice {
+    /// The edition's id.
+    id: String,
+    /// What the package details show for it.
+    details: Option<AircraftProduct>,
+    /// `details` is the edition's own catalog product, pictures included,
+    /// rather than a stand-in ([`stand_in`]).
+    own: bool,
+}
+
+/// Details for an edition the catalog has no product copy for: what the
+/// edition includes, with the family's support links and license terms.
+fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
+    AircraftProduct {
+        // Decides which aircraft the manual link opens on.
+        slug: edition.slug.clone().unwrap_or_else(|| lead.slug.clone()),
+        name: edition.name.clone(),
+        long_description: Vec::new(),
+        // The card also says what an edition leaves out; that isn't a feature.
+        features: edition
+            .includes
+            .iter()
+            .filter(|line| !line.starts_with("Does not include"))
+            .cloned()
+            .collect(),
+        specs: Vec::new(),
+        // The license then names the edition instead of the lead product.
+        eula_product_ref: None,
+        ..lead.clone()
+    }
 }
 
 fn gallery_items(p: &AircraftProduct) -> Vec<MediaItem> {
@@ -100,59 +125,73 @@ pub fn FamilyPage(
     let columns = editions.len() + bundles.len();
     let name = family.name.clone();
 
-    // The editions with their own product copy, for the package details.
-    // What the listing shows is what can be detailed here.
+    // The selector's choices: every edition the cards below offer. One the
+    // catalog has product copy for, on a product the viewer may see, shows
+    // that; the others show what they include.
     let staff = use_storefront_staff().get_untracked();
-    let packages: Vec<Package> = use_catalog().0.value.with_untracked(|products| {
+    let choices: Vec<Choice> = use_catalog().0.value.with_untracked(|products| {
         let products = products.as_deref().unwrap_or_default();
         editions
             .iter()
-            .filter_map(|e| {
-                let slug = e.slug.as_deref()?;
-                let product = products.iter().find(|p| p.slug == slug)?;
-                let visible = staff || (product.storefront && !product.dev_only);
-                let has_copy = !product.long_description.is_empty()
-                    || !product.features.is_empty()
-                    || !product.specs.is_empty();
-                (visible && has_copy).then(|| Package {
-                    label: e.chip.clone(),
-                    product: product.clone(),
-                })
+            .map(|e| {
+                let own = e
+                    .slug
+                    .as_deref()
+                    .and_then(|slug| products.iter().find(|p| p.slug == slug))
+                    .filter(|p| staff || (p.storefront && !p.dev_only))
+                    .filter(|p| {
+                        !p.long_description.is_empty()
+                            || !p.features.is_empty()
+                            || !p.specs.is_empty()
+                    });
+                Choice {
+                    id: e.id.clone(),
+                    details: own
+                        .cloned()
+                        .or_else(|| product.as_ref().map(|lead| stand_in(e, lead))),
+                    own: own.is_some(),
+                }
             })
             .collect()
     });
-    // The package the URL named, else the family's lead, else the first.
-    let has_package = |slug: &str| packages.iter().any(|p| p.product.slug == slug);
-    let initial = editions
+    let tabs: Vec<TabItem> = editions
         .iter()
-        .find(|e| e.id == highlight)
-        .and_then(|e| e.slug.clone())
-        .filter(|s| has_package(s))
-        .or_else(|| product.as_ref().map(|p| p.slug.clone()).filter(|s| has_package(s)))
-        .or_else(|| packages.first().map(|p| p.product.slug.clone()))
-        .unwrap_or_default();
-    let selected = RwSignal::new(initial);
-    let tabs: Vec<TabItem> = packages
-        .iter()
-        .map(|p| TabItem::new(p.product.slug.clone(), p.label.clone()))
+        .map(|e| TabItem::new(e.id.clone(), e.chip.clone()))
         .collect();
-    let package_count = packages.len();
-    let packages = StoredValue::new(packages);
-    let chosen = Signal::derive(move || {
-        let slug = selected.get();
-        packages.with_value(|ps| ps.iter().find(|p| p.product.slug == slug).cloned())
+    // The edition being viewed, starting with the one the URL named. The
+    // selector at the top and the edition cards both set it; the gallery, the
+    // cards and the package details follow it.
+    let selected = RwSignal::new(highlight);
+    let select = Callback::new(move |id: String| selected.set(id));
+    let has_details = choices.iter().any(|c| c.details.is_some());
+    let choices = StoredValue::new(choices);
+    let chosen = Memo::new(move |_| {
+        selected.with(|id| choices.with_value(|cs| cs.iter().position(|c| c.id == *id)))
     });
-    // The gallery shows the chosen package, or the family's lead product.
+    // The gallery shows the edition's own pictures, or the lead product's.
     let lead = StoredValue::new(product);
-    let gallery_product =
-        Signal::derive(move || chosen.get().map(|p| p.product).or_else(|| lead.get_value()));
+    let gallery = Memo::new(move |_| {
+        chosen
+            .get()
+            .and_then(|i| {
+                choices.with_value(|cs| {
+                    cs[i]
+                        .details
+                        .as_ref()
+                        .filter(|_| cs[i].own)
+                        .map(gallery_items)
+                })
+            })
+            .or_else(|| lead.with_value(|p| p.as_ref().map(gallery_items)))
+            .unwrap_or_default()
+    });
     let details_num = if family.compare.is_empty() { 1 } else { 2 };
 
     view! {
         <div class="relative z-10 min-h-screen text-white">
             <div class="mx-auto max-w-6xl px-6 py-10 md:px-10 md:py-14">
                 <TestModeBar />
-                <nav class=cn!("mb-10 flex flex-wrap items-center gap-x-3 gap-y-1", EYEBROW)>
+                <nav class=cn!("mb-6 flex flex-wrap items-center gap-x-3 gap-y-1", EYEBROW)>
                     <span>"Infinity"</span>
                     <span class="text-white/25">"/"</span>
                     <button
@@ -166,14 +205,28 @@ pub fn FamilyPage(
                     <span class="text-white/80">{name.clone()}</span>
                 </nav>
 
+                <div class="mb-10">
+                    {(tabs.len() > 1)
+                        .then(|| {
+                            view! {
+                                <Tabs
+                                    value=selected
+                                    on_change=select
+                                    items=Signal::derive(move || tabs.clone())
+                                    class="max-w-full overflow-x-auto"
+                                />
+                            }
+                        })}
+                </div>
+
                 <PreviewNotice class="mb-8" />
 
                 <div class="grid items-start gap-12 lg:grid-cols-2 lg:gap-14">
                     {
                         let label = name.clone();
-                        // Remounted per package, so it starts at the first item.
+                        // Remounted when the pictures change, so it starts at the first one.
                         move || {
-                            let items = gallery_product.get().map(|p| gallery_items(&p)).unwrap_or_default();
+                            let items = gallery.get();
                             view! {
                                 <MediaGallery
                                     items=Signal::derive(move || items.clone())
@@ -225,8 +278,7 @@ pub fn FamilyPage(
                         {editions
                             .into_iter()
                             .map(|e| {
-                                let highlighted = e.id == highlight;
-                                view! { <EditionColumn edition=e highlighted=highlighted /> }
+                                view! { <EditionColumn edition=e selected=selected on_select=select /> }
                             })
                             .collect_view()}
                         {bundles
@@ -250,7 +302,7 @@ pub fn FamilyPage(
                         }
                     })}
 
-                {(package_count > 0)
+                {has_details
                     .then(|| {
                         let nums = [
                             NUMS[details_num + 1],
@@ -260,22 +312,11 @@ pub fn FamilyPage(
                         view! {
                             <section class="mt-20" id="details">
                                 <SectionLabel num=NUMS[details_num] label="Package details" />
-                                {(package_count > 1)
-                                    .then(|| {
-                                        let tabs = tabs.clone();
-                                        view! {
-                                            <Tabs
-                                                value=selected
-                                                on_change=Callback::new(move |slug: String| selected.set(slug))
-                                                items=Signal::derive(move || tabs.clone())
-                                                class="mb-10"
-                                            />
-                                        }
-                                    })}
                                 {move || {
                                     chosen
                                         .get()
-                                        .map(|p| view! { <PackageDetails product=p.product nums=nums /> })
+                                        .and_then(|i| choices.with_value(|cs| cs[i].details.clone()))
+                                        .map(|p| view! { <PackageDetails product=p nums=nums /> })
                                 }}
                             </section>
                         }
@@ -320,6 +361,12 @@ pub fn FamilyPage(
 #[component]
 fn PackageDetails(product: AircraftProduct, nums: [&'static str; 3]) -> impl IntoView {
     let eula_open = RwSignal::new(false);
+    // Without specifications, Support takes their number.
+    let nums = if product.specs.is_empty() {
+        [nums[0], nums[1], nums[1]]
+    } else {
+        nums
+    };
     view! {
         <div>
             <h2 class="text-3xl leading-[1.05] font-extralight tracking-tight md:text-4xl">
@@ -363,11 +410,20 @@ fn bullets(lines: Vec<String>) -> impl IntoView {
     }
 }
 
+/// An edition's card. Clicking it anywhere but its button does what the
+/// selector at the top of the page does.
 #[component]
-fn EditionColumn(edition: Edition, highlighted: bool) -> impl IntoView {
+fn EditionColumn(
+    edition: Edition,
+    /// The id of the edition being viewed.
+    #[prop(into)]
+    selected: Signal<String>,
+    on_select: Callback<String>,
+) -> impl IntoView {
     let store = use_store();
     let owned = store.owned();
     let id = StoredValue::new(edition.id.clone());
+    let viewing = Signal::derive(move || id.with_value(|id| selected.with(|s| s == id)));
     let entitlement = edition.entitlement.clone();
     let is_owned = Signal::derive(move || owned.with(|o| o.contains(&entitlement)));
     let in_cart = Signal::derive(move || id.with_value(|id| store.contains(id)));
@@ -387,81 +443,97 @@ fn EditionColumn(edition: Edition, highlighted: bool) -> impl IntoView {
         <div class=move || {
             cn!(
                 COLUMN,
+                "relative",
                 if in_cart.get() {
                     "border-accent-400/60 bg-accent-400/[0.05]"
-                } else if highlighted {
+                } else if viewing.get() {
                     "border-white/30"
                 } else {
-                    "border-white/10"
+                    "border-white/10 hover:border-white/20 hover:bg-white/[0.02]"
                 },
             )
         }>
-            <p class=cn!("mb-3 h-4", EYEBROW)>{highlighted.then_some("You're viewing")}</p>
-            <h3 class="text-xl font-medium tracking-tight">{edition.name.clone()}</h3>
+            <p class=cn!("mb-3 h-4", EYEBROW)>
+                {move || viewing.get().then_some("You're viewing")}
+            </p>
+            <h3 class="text-xl font-medium tracking-tight">
+                // Covers the whole card; the card's own button sits above it.
+                <button
+                    type="button"
+                    aria-pressed=move || viewing.get().to_string()
+                    on:click=move |_| on_select.run(id.get_value())
+                    class="text-left after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent-400"
+                >
+                    {edition.name.clone()}
+                </button>
+            </h3>
             <div class="mt-2 mb-5">
                 <PriceTag cents=edition.price_cents size=Size::Lg />
             </div>
             {bullets(edition.includes.clone())}
-            {move || {
-                // The free edition needs no account and isn't sold: it comes
-                // from the Manager.
-                if free && !released.get() {
-                    return view! {
+            // A disabled button lets the click through to the card.
+            <div class="relative z-10 has-[:disabled]:pointer-events-none">
+                {move || {
+                    // The free edition needs no account and isn't sold: it comes
+                    // from the Manager.
+                    if free && !released.get() {
+                        return view! {
+                            <Button
+                                variant=Variant::Glass
+                                icon=icons::CLOCK
+                                full_width=true
+                                disabled=true
+                                class="!opacity-100"
+                            >
+                                "Coming soon"
+                            </Button>
+                        }
+                            .into_any();
+                    }
+                    if free {
+                        return view! {
+                            <Button
+                                variant=Variant::Soft
+                                icon=icons::DOWNLOAD
+                                full_width=true
+                                href=nav::MANAGER
+                            >
+                                "Get free"
+                            </Button>
+                        }
+                            .into_any();
+                    }
+                    if is_owned.get() {
+                        return view! {
+                            <Button variant=Variant::Glass icon=icons::CIRCLE_CHECK full_width=true disabled=true>
+                                "Owned"
+                            </Button>
+                        }
+                            .into_any();
+                    }
+                    let added = in_cart.get();
+                    view! {
                         <Button
-                            variant=Variant::Glass
-                            icon=icons::CLOCK
+                            attr:aria-pressed=added.to_string()
+                            variant=if added { Variant::Solid } else { Variant::Soft }
+                            icon=if added { icons::CHECK } else { icons::SHOPPING_CART }
                             full_width=true
-                            disabled=true
-                            class="!opacity-100"
-                        >
-                            "Coming soon"
-                        </Button>
-                    }
-                        .into_any();
-                }
-                if free {
-                    return view! {
-                        <Button
-                            variant=Variant::Soft
-                            icon=icons::DOWNLOAD
-                            full_width=true
-                            href=nav::MANAGER
-                        >
-                            "Get free"
-                        </Button>
-                    }
-                        .into_any();
-                }
-                if is_owned.get() {
-                    return view! {
-                        <Button variant=Variant::Glass icon=icons::CIRCLE_CHECK full_width=true disabled=true>
-                            "Owned"
-                        </Button>
-                    }
-                        .into_any();
-                }
-                let selected = in_cart.get();
-                view! {
-                    <Button
-                        attr:aria-pressed=selected.to_string()
-                        variant=if selected { Variant::Solid } else { Variant::Soft }
-                        icon=if selected { icons::CHECK } else { icons::SHOPPING_CART }
-                        full_width=true
-                        on_click=Callback::new(move |()| {
-                            id.with_value(|id| {
-                                if selected {
-                                    store.remove(&[id.as_str()]);
-                                } else {
-                                    store.add(&[id.as_str()]);
-                                }
+                            on_click=Callback::new(move |()| {
+                                id.with_value(|id| {
+                                    if added {
+                                        store.remove(&[id.as_str()]);
+                                    } else {
+                                        store.add(&[id.as_str()]);
+                                    }
+                                })
                             })
-                        })
-                    >
-                        {if selected { "In cart ✓" } else { "Add to cart" }}
-                    </Button>
-                }
-                    .into_any()
-            }}
+                        >
+                            {if added { "In cart ✓" } else { "Add to cart" }}
+                        </Button>
+                    }
+                        .into_any()
+                }}
+            </div>
         </div>
     }
 }

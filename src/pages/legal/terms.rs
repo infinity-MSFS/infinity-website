@@ -11,8 +11,8 @@ use super::{Callout, External, Internal, Lead, LegalPage, List, ListItem, P, Sec
 use crate::brand::PUBLISHER;
 use crate::nav;
 
-const TERMS_VERSION: &str = "1.1";
-const TERMS_EFFECTIVE: &str = "13 December 2026";
+const TERMS_VERSION: &str = "1.2";
+const TERMS_EFFECTIVE: &str = "26 December 2026";
 
 #[component]
 pub fn Terms() -> impl IntoView {
@@ -78,9 +78,7 @@ pub fn Terms() -> impl IntoView {
 
             <Section n="4" anchor="buying" title="Buying aircraft">
                 <P>
-                    "Prices are shown on each aircraft's page and include any applicable tax at checkout. Payment is taken by our merchant of record, Lemon Squeezy or Link, as named on your receipt. A Lemon Squeezy charge begins "
-                    <code>"LEMSQZY*"</code>
-                    " on your statement."
+                    "Prices are shown on each aircraft's page and include any applicable tax at checkout. Payment is taken by our merchant of record, Stripe, whose Link service is named on your receipt."
                 </P>
                 <P>
                     "A purchase gives you a licence to use that aircraft, not ownership of it. Once your payment clears, the aircraft appears on your account and the Manager can install it. This can take a few minutes."

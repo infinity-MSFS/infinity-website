@@ -214,8 +214,9 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
     };
 
     // The manual perk, as `ProductSections` decides its manual row.
-    let web_manual = manual::manual_link_for_product(&product.slug);
-    let show_manual = web_manual.is_some() || product.manual_location().is_some();
+    let web_manual = manual::use_manual_link(&product.slug);
+    let in_sim_manual = product.manual_location().is_some();
+    let show_manual = Signal::derive(move || in_sim_manual || web_manual.with(Option::is_some));
     let go = nav::use_go();
 
     view! {
@@ -423,21 +424,25 @@ fn ProductDetail(product: AircraftProduct) -> impl IntoView {
                             </p>
                         </div>
 
-                        <dl class=cn!(
+                        <dl class=move || cn!(
                             "grid gap-4 border-t border-white/10 pt-5 font-mono text-[11px]",
-                            if show_manual { "grid-cols-3" } else { "grid-cols-2" },
+                            if show_manual.get() { "grid-cols-3" } else { "grid-cols-2" },
                         )>
                             <Perk label="Delivery" value="Instant download" />
                             <Perk label="Support" value="Discord" />
-                            {show_manual
-                                .then(|| {
-                                    view! {
-                                        <Perk
-                                            label="Manual"
-                                            value=if web_manual.is_some() { "Online" } else { "In-sim EFB" }
-                                        />
-                                    }
-                                })}
+                            {move || {
+                                show_manual
+                                    .get()
+                                    .then(|| {
+                                        let online = web_manual.with(Option::is_some);
+                                        view! {
+                                            <Perk
+                                                label="Manual"
+                                                value=if online { "Online" } else { "In-sim EFB" }
+                                            />
+                                        }
+                                    })
+                            }}
                         </dl>
                     </div>
                 </div>
@@ -500,14 +505,14 @@ pub fn ProductSections(
     eula_open: RwSignal<bool>,
     #[prop(default = ["01", "02", "03"])] nums: [&'static str; 3],
 ) -> impl IntoView {
-    // A product with a web manual (crate::manual::links) links to it. Every
-    // other Infinity aircraft carries its manual in the in-sim EFB, so the
-    // manual surfaces show by default; `manual_location()` is `None` only for
-    // a product that opts out with `manualLocation: ""`. A missing
-    // `tutorialUrl` still drops the tutorials row.
-    let web_manual = manual::manual_link_for_product(&product.slug);
+    // A product with a web manual (crate::manual::links) links to it for
+    // anyone who may open it. Otherwise the row says the manual is in the
+    // in-sim EFB, where every Infinity aircraft carries one;
+    // `manual_location()` is `None` only for a product that opts out with
+    // `manualLocation: ""`. A missing `tutorialUrl` still drops the tutorials
+    // row.
+    let web_manual = manual::use_manual_link(&product.slug);
     let manual_location = product.manual_location().map(str::to_string);
-    let show_manual = web_manual.is_some() || manual_location.is_some();
 
     view! {
         {(!product.features.is_empty())
@@ -591,21 +596,21 @@ pub fn ProductSections(
                             />
                         }
                     })}
-                {show_manual
-                    .then(|| match (web_manual.clone(), manual_location.clone()) {
+                {move || {
+                    match (web_manual.get(), manual_location.clone()) {
                         (Some(href), _) => {
                             view! {
                                 <SupportRow
                                     title="Flight Manual"
                                     copy="Systems, procedures and limitations, all in the online manual."
-                                    href=Some(href.to_string())
+                                    href=Some(href)
                                     action="Read the manual"
                                     external=false
                                 />
                             }
                                 .into_any()
                         }
-                        (None, location) => {
+                        (None, Some(location)) => {
                             view! {
                                 <div class=SUPPORT_ROW>
                                     <h3 class="text-base font-medium">"Flight Manual"</h3>
@@ -620,7 +625,9 @@ pub fn ProductSections(
                             }
                                 .into_any()
                         }
-                    })}
+                        (None, None) => ().into_any(),
+                    }
+                }}
             </div>
         </section>
 

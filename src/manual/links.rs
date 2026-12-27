@@ -2,8 +2,10 @@
 //! them. The Flight Manual picker lists these, and the aircraft page reads
 //! them to show its Flight Manual card.
 
-use crate::auth::Entitlements;
-use crate::state::Catalog;
+use infinity_ui::prelude::*;
+
+use crate::auth::{Entitlements, use_auth};
+use crate::state::{Catalog, use_catalog, use_customer_view};
 
 pub const MANUAL_BASE_PATH: &str = "/manual";
 
@@ -41,8 +43,8 @@ pub struct SiteManual {
     /// on the storefront, and developer-only until then.
     pub products: &'static [ManualProduct],
     /// Still being written. Developer-only even once its aircraft is on the
-    /// storefront, "coming soon" on the picker for everyone else, and not
-    /// linked from the product page, which keeps pointing at the in-sim EFB.
+    /// storefront, "coming soon" on the picker for everyone else, and linked
+    /// from the product page only for those who can open it.
     pub draft: bool,
 }
 
@@ -131,19 +133,29 @@ pub fn is_released(manual: &SiteManual, catalog: &Catalog) -> bool {
     MANUALS_PUBLIC && !manual.draft && aircraft_on_sale(manual, catalog)
 }
 
-/// The link from a product's page: its manual, opened on its aircraft. None
-/// for a draft manual, or while the section isn't public, so the page keeps
-/// pointing at the in-sim EFB.
-pub fn manual_link_for_product(product_slug: &str) -> Option<String> {
-    SITE_MANUALS
-        .iter()
-        .filter(|manual| MANUALS_PUBLIC && !manual.draft)
-        .find_map(|manual| {
-            let product = manual.products.iter().find(|p| p.slug == product_slug)?;
-            Some(format!(
+/// The link from a product's page: its manual, opened on its aircraft, for a
+/// viewer who may open it. That is the manual page's own rule: anyone once it
+/// is released ([`is_released`]), developers and beta testers before that,
+/// except a developer viewing the store as a customer. None for everyone
+/// else, so the page keeps pointing them at the in-sim EFB.
+pub fn use_manual_link(product_slug: &str) -> Signal<Option<String>> {
+    let found = SITE_MANUALS.iter().find_map(|manual| {
+        let product = manual.products.iter().find(|p| p.slug == product_slug)?;
+        Some((
+            manual,
+            format!(
                 "{}{}",
                 manual_path(manual.id),
                 aircraft_query(product.aircraft)
-            ))
-        })
+            ),
+        ))
+    });
+    let auth = use_auth();
+    let catalog = use_catalog();
+    let customer = use_customer_view().0;
+    Signal::derive(move || {
+        let (manual, link) = found.as_ref()?;
+        let preview = LOCAL_PREVIEW || auth.entitlements.with(Entitlements::can_preview_manuals);
+        ((preview && !customer.get()) || is_released(manual, &catalog)).then(|| link.clone())
+    })
 }

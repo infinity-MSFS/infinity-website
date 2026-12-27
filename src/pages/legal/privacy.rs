@@ -10,8 +10,8 @@ use super::{Callout, External, Internal, Lead, LegalPage, List, ListItem, P, Sec
 use crate::brand::PUBLISHER;
 use crate::nav;
 
-const PRIVACY_VERSION: &str = "1.1";
-const PRIVACY_EFFECTIVE: &str = "13 December 2026";
+const PRIVACY_VERSION: &str = "1.2";
+const PRIVACY_EFFECTIVE: &str = "26 December 2026";
 
 #[component]
 pub fn PrivacyPolicy() -> impl IntoView {
@@ -34,7 +34,7 @@ pub fn PrivacyPolicy() -> impl IntoView {
                             </ListItem>
                             <ListItem>
                                 <strong>"We never see your card details."</strong>
-                                " Payments go to Lemon Squeezy, our merchant of record."
+                                " Payments go to Stripe, our merchant of record."
                             </ListItem>
                             <ListItem>
                                 "We don't sell your data and we don't run ad trackers."
@@ -67,12 +67,12 @@ pub fn PrivacyPolicy() -> impl IntoView {
                     " scopes, so Auth0 gives us your email address, your display name and your profile picture, plus an account identifier. Auth0 also stores which aircraft you own, as permissions on your account, and holds your password if you signed up with one rather than with Google, Microsoft, Discord, GitHub, Facebook, Apple or X. Your session is kept in your browser's local storage so you stay signed in."
                 </P>
                 <P>
-                    <strong>"Your purchases (Lemon Squeezy or Link)."</strong>
-                    " The merchant of record, Lemon Squeezy or Link (run by Stripe), takes the payment. We pass it your email address and name to pre-fill the checkout, and it tells us which order belongs to which account, and the email address on the receipt, so we can grant the aircraft. "
+                    <strong>"Your purchases (Stripe)."</strong>
+                    " Our merchant of record, Stripe, takes the payment through its Link service. We pass it your email address and name to pre-fill the checkout, and it tells us which order belongs to which account, and the email address on the receipt, so we can grant the aircraft. "
                     <strong>
                         "We never receive or store your card number, and we do not have access to your payment method."
                     </strong>
-                    " The merchant of record holds your billing address and tax location; we don't."
+                    " The merchant of record holds your billing address and tax location; we don't. For orders placed before we moved to Stripe, that was Lemon Squeezy, which still holds those details."
                 </P>
                 <P>
                     <strong>"Your order record."</strong>
@@ -143,8 +143,8 @@ pub fn PrivacyPolicy() -> impl IntoView {
                         " (Okta) — sign-in, accounts and entitlements."
                     </ListItem>
                     <ListItem>
-                        <strong>"Lemon Squeezy"</strong> " and " <strong>"Link"</strong>
-                        " (Stripe) — merchants of record, payments, tax and receipts."
+                        <strong>"Stripe"</strong>
+                        ", including its Link service — merchant of record, payments, tax and receipts. Lemon Squeezy does the same for orders placed before we moved to Stripe."
                     </ListItem>
                     <ListItem>
                         <strong>"Cloudflare"</strong>

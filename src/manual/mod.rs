@@ -79,7 +79,7 @@ mod sidebar;
 mod toolbar;
 mod types;
 
-pub use links::manual_link_for_product;
+pub use links::use_manual_link;
 pub use page::ManualPage;
 #[cfg(not(target_arch = "wasm32"))]
 pub use pdf::export;

@@ -3,7 +3,7 @@
 //!
 //! The kit is uploaded in the manager (Developer → Paint kit) and comes from
 //! the worker, so a new one needs no site deploy. The worker decides who gets
-//! it: everyone once the DC-10 is released (not `comingSoon`), developers and beta
+//! it: everyone once the DC-10 is on the storefront (`comingSoon` or not), developers and beta
 //! testers before that. Everyone else sees "coming soon".
 
 use infinity_ui::prelude::*;

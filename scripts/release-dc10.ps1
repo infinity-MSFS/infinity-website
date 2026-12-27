@@ -20,8 +20,8 @@
          stable (v3) manager updates to it.
       7. Checks, signed out, what the public gets.
 
-    Still closed afterwards: DC-10 prices, checkout and download, and the
-    paint kit. The stable manager keeps the DC-10 to its owners and
+    The paint kit goes public with the page. Still closed afterwards: the
+    DC-10's checkout and download. The stable manager keeps the DC-10 to its owners and
     developers. To put it on sale later, use the manager's Developer ->
     Launch tab.
 
@@ -41,7 +41,7 @@
 
 .PARAMETER SkipDeploy
     Don't deploy the site. Only when production already runs this version: an
-    older one shows prices and cart buttons on the DC-10 page.
+    older one shows cart buttons on the DC-10 page.
 
 .PARAMETER SkipManager
     Leave the manager's stable channel alone.
@@ -132,7 +132,7 @@ function Get-PublicProblems
     }
     # Closed, unless the DC-10 was already released for sale.
     if ($dc10.comingSoon -and $dc10.store)
-    { "the DC-10's prices are public"
+    { "the DC-10 is on sale"
     }
     if ($ManagerVersion -and (Get-StableManager) -ne $ManagerVersion)
     { "the stable manager isn't $ManagerVersion"
@@ -180,7 +180,7 @@ if ($SkipManager)
     }
 }
 if ($SkipDeploy)
-{ Write-Warn "Not deploying the site. An older one shows prices and cart buttons on the DC-10 page."
+{ Write-Warn "Not deploying the site. An older one shows cart buttons on the DC-10 page."
 } else
 {
     Write-Host "    [to do] Site and cockpit manual: deploy this checkout" -ForegroundColor Yellow

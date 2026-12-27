@@ -146,10 +146,8 @@ fn Hero(family: Family, lead: AircraftProduct) -> impl IntoView {
                     {family.description.clone()}
                 </p>
                 <p class="mt-6 font-mono text-[11px] tracking-[0.2em] text-white/50 uppercase">
-                    {(!family.coming_soon).then_some("From ")}
-                    <span class="text-accent-300">
-                        {if family.coming_soon { "Coming soon".into() } else { format_price(from) }}
-                    </span>
+                    {if family.coming_soon { "Coming soon · From " } else { "From " }}
+                    <span class="text-accent-300">{format_price(from)}</span>
                 </p>
                 <Button
                     variant=Variant::Solid
@@ -174,16 +172,10 @@ fn FamilyCard(family: Family, lead: AircraftProduct) -> impl IntoView {
             c.family_bundles(&family)
                 .map(|b| c.bundle_saving_cents(b))
                 .max()
-                .filter(|s| *s > 0 && !family.coming_soon),
+                .filter(|s| *s > 0),
             c.lowest_cents(&family),
             c.family_editions(&family)
-                .map(|e| {
-                    if family.coming_soon {
-                        e.chip.clone()
-                    } else {
-                        format!("{} · {}", e.chip, format_price(e.price_cents))
-                    }
-                })
+                .map(|e| format!("{} · {}", e.chip, format_price(e.price_cents)))
                 .collect::<Vec<_>>(),
         )
     });
@@ -216,7 +208,7 @@ fn FamilyCard(family: Family, lead: AircraftProduct) -> impl IntoView {
                     </span>
                     <span class="text-white/70">
                         {if family.coming_soon {
-                            "Coming soon".to_string()
+                            format!("Coming soon · From {}", format_price(from))
                         } else {
                             format!("From {}", format_price(from))
                         }}

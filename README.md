@@ -114,8 +114,8 @@ It needs a `wrangler` login that can write the `infinity-products` bucket.
 ```
 
 Deploys the site, makes the DC-10 page ("Coming soon") and the Flight Manual
-section public, and moves Infinity Manager to stable. Nothing goes on sale:
-prices, checkout, the download and the paint kit stay closed until the
+section public, the paint kit with them, and moves Infinity Manager to stable. Nothing goes on sale:
+checkout and the aircraft's download stay closed until the
 manager's Developer → Launch. It needs a developer's access token; the
 script's header says how to get one, and the CDN worker has to be deployed
 first.

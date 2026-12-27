@@ -142,8 +142,9 @@ pub struct Family {
     pub compare: Vec<CompareRow>,
     /// What every edition has, the free one included.
     pub features: Vec<FeatureGroup>,
-    /// Shown but not on sale: no prices, and nothing goes in the cart. Its
-    /// lead product is `comingSoon` and came without a `store` block.
+    /// Shown with its prices but not on sale: nothing goes in the cart. Its
+    /// lead product is `comingSoon` and came without a `store` block, so the
+    /// prices are the built-in ones.
     pub coming_soon: bool,
 }
 

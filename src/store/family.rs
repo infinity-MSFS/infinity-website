@@ -215,10 +215,10 @@ pub fn FamilyPage(
                         </p>
                         <div class="mt-10 border-t border-white/15 pt-5">
                             <p class=cn!("mb-2", EYEBROW)>
-                                {if coming_soon { "Release" } else { "From" }}
+                                {if coming_soon { "Coming soon · From" } else { "From" }}
                             </p>
                             <span class="text-4xl font-light tracking-tight">
-                                {if coming_soon { "Coming soon".into() } else { format_price(from) }}
+                                {format_price(from)}
                             </span>
                         </div>
                     </div>
@@ -442,8 +442,7 @@ fn EditionColumn(
                 </button>
             </h3>
             <div class="mt-2 mb-5">
-                {(!coming_soon)
-                    .then(|| view! { <PriceTag cents=edition.price_cents size=Size::Lg /> })}
+                <PriceTag cents=edition.price_cents size=Size::Lg />
             </div>
             {bullets(edition.includes.clone())}
             // A disabled button lets the click through to the card.
@@ -556,29 +555,15 @@ fn BundleColumn(
         }>
             <div class="mb-3 flex h-4 items-center justify-between">
                 <span class=EYEBROW>"Bundle"</span>
-                {(!coming_soon)
-                    .then(|| {
-                        view! {
-                            <Badge squared=true icon=icons::SPARKLES>
-                                "Best value"
-                            </Badge>
-                        }
-                    })}
+                <Badge squared=true icon=icons::SPARKLES>
+                    "Best value"
+                </Badge>
             </div>
             <h3 class="text-xl font-medium tracking-tight">{bundle.name.clone()}</h3>
-            {if coming_soon {
-                view! { <div class="mb-5"></div> }.into_any()
-            } else {
-                view! {
-                    <div class="mt-2">
-                        <PriceTag cents=bundle.price_cents list_cents=list size=Size::Lg />
-                    </div>
-                    <p class=cn!("mt-1 mb-5 text-xs", SAVING)>
-                        {format!("Save {}", format_cents(saving))}
-                    </p>
-                }
-                    .into_any()
-            }}
+            <div class="mt-2">
+                <PriceTag cents=bundle.price_cents list_cents=list size=Size::Lg />
+            </div>
+            <p class=cn!("mt-1 mb-5 text-xs", SAVING)>{format!("Save {}", format_cents(saving))}</p>
             {bullets(bundle.includes.clone())}
             {move || {
                 if coming_soon {

@@ -2,8 +2,9 @@ use infinity_ui::prelude::*;
 
 use crate::auth::use_auth;
 use crate::components::{EYEBROW, HoverRule, SectionLabel};
-use crate::manual::links::{MANUAL_BASE_PATH, MANUALS_PUBLIC, SITE_MANUALS, section_open};
+use crate::manual::links::{MANUAL_BASE_PATH, SITE_MANUALS, manuals_public, section_open};
 use crate::nav;
+use crate::state::use_catalog;
 
 const REPO_URL: &str = "https://github.com/infinity-MSFS/infinity-rs";
 
@@ -11,8 +12,10 @@ const REPO_URL: &str = "https://github.com/infinity-MSFS/infinity-rs";
 pub fn DocsLanding() -> impl IntoView {
     let go = nav::use_go();
     let auth = use_auth();
+    let catalog = use_catalog();
     let staff = Signal::derive(move || auth.entitlements.get().is_developer());
-    let manuals_open = Signal::derive(move || section_open(&auth.entitlements.get()));
+    let manuals_open = Signal::derive(move || section_open(&auth.entitlements.get(), &catalog));
+    let manuals_public = Signal::derive(move || manuals_public(&catalog));
 
     view! {
         <AnimatedPage class="relative z-10 min-h-screen text-white">
@@ -32,7 +35,7 @@ pub fn DocsLanding() -> impl IntoView {
                 <SectionLabel num="01" label="Pick a destination" />
                 <div class="border-b border-white/10">
                     // "Coming soon" until the section is public
-                    // (links::MANUALS_PUBLIC); developers and beta testers get
+                    // (links::manuals_public); developers and beta testers get
                     // the same row opening the picker, which says which manuals
                     // they can read.
                     {move || {
@@ -42,10 +45,11 @@ pub fn DocsLanding() -> impl IntoView {
                             .map(|manual| manual.name.to_string())
                             .collect::<Vec<_>>();
                         if manuals_open.get() {
+                            let public = manuals_public.get();
                             view! {
                                 <DocRow
-                                    status=if MANUALS_PUBLIC { "For pilots" } else { "Preview" }
-                                    dev=!MANUALS_PUBLIC
+                                    status=if public { "For pilots" } else { "Preview" }
+                                    dev=!public
                                     title="Flight Manual"
                                     tagline=tagline
                                     bullets=bullets
@@ -67,6 +71,14 @@ pub fn DocsLanding() -> impl IntoView {
                                 .into_any()
                         }
                     }}
+                    <DocRow
+                        status="For painters"
+                        title="DC-10 Paint Kit"
+                        tagline="Make your own liveries for the DC-10."
+                        bullets=Vec::new()
+                        cta="Open the paint kit"
+                        on_click=Callback::new(move |()| go.run(nav::DC10_PAINTKIT.to_string()))
+                    />
                     <DocRow
                         status="Available now"
                         title="Developer Docs"

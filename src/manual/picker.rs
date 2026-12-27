@@ -1,5 +1,5 @@
 //! `/manual`: the Flight Manual picker the docs page links to. While the
-//! section isn't public (`links::MANUALS_PUBLIC`) only developers and beta
+//! section isn't public (`links::manuals_public`) only developers and beta
 //! testers see the manuals here; everyone else sees "coming soon". One row per
 //! web manual. A row opens its manual when the viewer may read it (public
 //! once its aircraft is on the storefront, developers and beta testers
@@ -68,7 +68,7 @@ pub fn ManualIndex() -> impl IntoView {
                 </header>
 
                 {move || {
-                    if section_open(&auth.entitlements.get()) {
+                    if section_open(&auth.entitlements.get(), &catalog) {
                         view! {
                             <SectionLabel num="01" label="Choose a manual" />
                             <ul class="list-none border-b border-white/10">
@@ -91,7 +91,7 @@ pub fn ManualIndex() -> impl IntoView {
                             </ul>
                         }
                             .into_any()
-                    } else if auth.loading.get() {
+                    } else if auth.loading.get() || catalog_loading.get() {
                         view! { <p class=cn!("border-t border-white/10 py-8", EYEBROW)>"Checking…"</p> }
                             .into_any()
                     } else {

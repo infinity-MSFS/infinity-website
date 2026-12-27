@@ -11,6 +11,7 @@ mod docs_landing;
 mod home;
 mod legal;
 mod manager;
+mod paintkit;
 mod purchase;
 mod refund_evidence;
 
@@ -27,4 +28,5 @@ pub use docs_landing::DocsLanding;
 pub use home::Home;
 pub use legal::{EulaPage, PrivacyPolicy, RefundPolicy, Terms};
 pub use manager::Manager;
+pub use paintkit::Dc10PaintKit;
 pub use purchase::{PurchaseCancelled, PurchaseSuccess};

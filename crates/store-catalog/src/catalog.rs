@@ -1,7 +1,7 @@
 //! The store's view of what is for sale: families, editions and bundles.
 //!
 //! Built from the website catalog's optional `store` blocks
-//! ([`crate::api::ProductStore`]) laid over the [`super::builtin`] data. For a
+//! ([`crate::ProductStore`]) laid over the [`super::builtin`] data. For a
 //! family the catalog has a `store` block for, the catalog decides which paid
 //! editions and bundles exist and what they cost; the built-in data still
 //! supplies the copy (description, badges, compare rows, bullet lists) and
@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 
 use super::builtin;
-use crate::api::{AircraftProduct, MediaItem, ProductStore, SpecItem};
+use crate::types::{AircraftProduct, MediaItem, ProductStore, SpecItem};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OwnerPrice {
@@ -415,10 +415,64 @@ impl StoreCatalog {
     }
 }
 
+/// What the family page shows for `edition` in its gallery and package
+/// details: its own catalog product when that has copy the viewer may see,
+/// else a stand-in made from the built-in write-up and the family's `lead`
+/// product. `staff` also sees products that aren't on the storefront.
+pub fn package_details(
+    edition: &Edition,
+    products: &[AircraftProduct],
+    lead: Option<&AircraftProduct>,
+    staff: bool,
+) -> Option<AircraftProduct> {
+    edition
+        .slug
+        .as_deref()
+        .and_then(|slug| products.iter().find(|p| p.slug == slug))
+        .filter(|p| staff || (p.storefront && !p.dev_only))
+        .filter(|p| !p.long_description.is_empty() || !p.features.is_empty() || !p.specs.is_empty())
+        .cloned()
+        .or_else(|| lead.map(|lead| stand_in(edition, lead)))
+}
+
+/// Details for an edition the catalog has no product copy for: the built-in
+/// write-up and pictures, or failing that what the edition includes and the
+/// lead product's pictures, with the family's support links and license terms.
+fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
+    let details = edition.details.clone().unwrap_or_else(|| Details {
+        description: Vec::new(),
+        // The card also says what an edition leaves out; that isn't a feature.
+        features: edition
+            .includes
+            .iter()
+            .filter(|line| !line.starts_with("Does not include"))
+            .cloned()
+            .collect(),
+        specs: Vec::new(),
+        media: Vec::new(),
+    });
+    AircraftProduct {
+        // Decides which aircraft the manual link opens on.
+        slug: edition.slug.clone().unwrap_or_else(|| lead.slug.clone()),
+        name: edition.name.clone(),
+        long_description: details.description,
+        features: details.features,
+        specs: details.specs,
+        media: if details.media.is_empty() {
+            lead.media.clone()
+        } else {
+            details.media
+        },
+        // The license then names the edition instead of the lead product.
+        eula_product_ref: None,
+        ..lead.clone()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::WebsiteCatalog;
+    use crate::WebsiteCatalog;
 
     fn parse(json: &str) -> Vec<AircraftProduct> {
         serde_json::from_str::<WebsiteCatalog>(json)
@@ -565,6 +619,29 @@ mod tests {
         );
         assert_eq!(catalog.edition("kc10-pro").unwrap().slug, None);
         assert_eq!(catalog.lowest_cents(family), 5999);
+    }
+
+    #[test]
+    fn package_details_use_the_product_or_a_stand_in() {
+        let products = parse(
+            r#"{ "products": [ { "slug": "dc-10", "name": "DC-10", "storefront": false,
+                "features": ["Free"], "media": [ { "type": "image", "url": "lead.png" } ] } ] }"#,
+        );
+        let catalog = StoreCatalog::builtin();
+        let lead = products.first();
+        let base = catalog.edition("dc10-base").unwrap();
+        // Off the storefront, only staff see the product's own copy.
+        let staff = package_details(base, &products, lead, true).unwrap();
+        assert_eq!(staff.features, ["Free"]);
+        let customer = package_details(base, &products, lead, false).unwrap();
+        assert_eq!(customer.features, base.includes);
+        assert_eq!(customer.media[0].url, "lead.png");
+        // DC-10 Premium has no product: its write-up and pictures are built in.
+        let premium = catalog.edition("dc10-premium").unwrap();
+        let details = package_details(premium, &products, lead, false).unwrap();
+        assert_eq!(details.name, "DC-10 Premium");
+        assert_eq!(details.media.len(), 6);
+        assert!(package_details(premium, &products, None, false).is_none());
     }
 
     #[test]

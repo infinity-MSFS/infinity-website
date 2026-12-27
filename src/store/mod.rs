@@ -6,15 +6,15 @@
 //! A developer can switch to customer view to see the site as everyone else
 //! does ([`crate::state::CustomerView`]).
 //!
+//! What is sold, its copy and the cart's pricing are in
+//! `crates/store-catalog`, which the Infinity Manager's store uses too.
+//!
 //! The cart lives in localStorage as a list of edition ids, nothing more.
 
-mod builtin;
 mod cart;
-pub mod catalog;
 mod checkout;
 mod family;
 mod home;
-pub mod pricing;
 mod test_mode;
 mod widgets;
 
@@ -24,6 +24,8 @@ use infinity_ui::prelude::*;
 
 use crate::auth::{Auth, use_auth};
 use crate::state::{use_catalog, use_customer_view, use_storefront_staff};
+pub use infinity_store_catalog::{catalog, pricing};
+
 use catalog::StoreCatalog;
 use pricing::Quote;
 

@@ -513,6 +513,7 @@ pub fn ProductSections(
     // row.
     let web_manual = manual::use_manual_link(&product.slug);
     let manual_location = product.manual_location().map(str::to_string);
+    let paint_kit = super::paintkit::link_for(&product.slug).map(str::to_string);
 
     view! {
         {(!product.features.is_empty())
@@ -628,6 +629,18 @@ pub fn ProductSections(
                         (None, None) => ().into_any(),
                     }
                 }}
+                {paint_kit
+                    .map(|href| {
+                        view! {
+                            <SupportRow
+                                title="Paint Kit"
+                                copy="Make your own liveries for this aircraft."
+                                href=Some(href)
+                                action="Open the paint kit"
+                                external=false
+                            />
+                        }
+                    })}
             </div>
         </section>
 

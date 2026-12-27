@@ -9,14 +9,23 @@ use crate::state::{Catalog, use_catalog, use_customer_view};
 
 pub const MANUAL_BASE_PATH: &str = "/manual";
 
-/// Whether the Flight Manual section is open to the public. While it's false,
-/// `/manual` and every manual in it are for developers and beta testers only
+/// The product whose release opens the Flight Manual section.
+const OPENS_WITH: &str = "dc-10";
+
+/// Whether the Flight Manual section is open to the public: once the DC-10
+/// is on the storefront. The worker's release action
+/// (`POST /v1/admin/launch/dc10`, run by `scripts/release-dc10.ps1` or the
+/// manager's Developer → Launch button) puts it there, so the manuals open
+/// with the aircraft and need no rebuild. Until then `/manual` and every
+/// manual in it are for developers and beta testers only
 /// ([`Entitlements::can_preview_manuals`]), whatever a manual's own release
 /// state: everyone else sees "coming soon" on the docs page and the picker,
 /// gets "not found" from a manual's address, and product pages keep pointing
-/// at the in-sim EFB. Set it to true to let each manual's own release rule
-/// ([`is_released`]) decide.
-pub const MANUALS_PUBLIC: bool = false;
+/// at the in-sim EFB. After it, each manual's own release rule
+/// ([`is_released`]) decides.
+pub fn manuals_public(catalog: &Catalog) -> bool {
+    catalog.on_sale(OPENS_WITH)
+}
 
 /// A debug build (`trunk serve`) opens every manual, drafts included, signed
 /// in or not: a local preview of content that is still being written, where
@@ -25,8 +34,8 @@ pub const MANUALS_PUBLIC: bool = false;
 pub const LOCAL_PREVIEW: bool = cfg!(debug_assertions);
 
 /// Whether the viewer may open the Flight Manual section at all.
-pub fn section_open(entitlements: &Entitlements) -> bool {
-    LOCAL_PREVIEW || MANUALS_PUBLIC || entitlements.can_preview_manuals()
+pub fn section_open(entitlements: &Entitlements, catalog: &Catalog) -> bool {
+    LOCAL_PREVIEW || manuals_public(catalog) || entitlements.can_preview_manuals()
 }
 
 pub struct SiteManual {
@@ -118,19 +127,18 @@ pub fn aircraft_query(aircraft: &str) -> String {
 
 /// Whether one of the manual's aircraft is on the storefront.
 pub fn aircraft_on_sale(manual: &SiteManual, catalog: &Catalog) -> bool {
-    manual.products.iter().any(|product| {
-        catalog
-            .by_slug(product.slug)
-            .is_some_and(|p| p.storefront && !p.dev_only)
-    })
+    manual
+        .products
+        .iter()
+        .any(|product| catalog.on_sale(product.slug))
 }
 
-/// Whether a manual is public: the section is ([`MANUALS_PUBLIC`]), the
+/// Whether a manual is public: the section is ([`manuals_public`]), the
 /// manual isn't a draft, and one of its aircraft is on the storefront (the
 /// same rule as the aircraft detail page). Until then only developers and beta
 /// testers may read it. False while the catalog loads.
 pub fn is_released(manual: &SiteManual, catalog: &Catalog) -> bool {
-    MANUALS_PUBLIC && !manual.draft && aircraft_on_sale(manual, catalog)
+    manuals_public(catalog) && !manual.draft && aircraft_on_sale(manual, catalog)
 }
 
 /// The link from a product's page: its manual, opened on its aircraft, for a

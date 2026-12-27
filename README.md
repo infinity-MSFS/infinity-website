@@ -106,6 +106,20 @@ new aircraft build:
 A production deploy runs it too. Run it yourself if you deployed another way.
 It needs a `wrangler` login that can write the `infinity-products` bucket.
 
+### Release day (DC-10)
+
+```powershell
+./scripts/release-dc10.ps1 -DryRun   # show the plan, change nothing
+./scripts/release-dc10.ps1           # do it, after you type the phrase
+```
+
+Deploys the site, then runs the CDN worker's release action: the DC-10 goes
+public, and the Flight Manual section opens with it. It needs a developer's
+access token; the script's header says how to get one.
+
+The paint kit's page is `/aircraft/dc-10/paintkit`. Upload the kit in the
+manager, under Developer → Paint kit; the page offers it without a deploy.
+
 When adding a new domain, add it to the Auth0 application's **Allowed Callback
 URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**, or sign-in breaks
 on that host.

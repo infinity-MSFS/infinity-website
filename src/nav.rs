@@ -5,6 +5,8 @@ use infinity_ui::prelude::*;
 
 pub const HOME: &str = "/";
 pub const AIRCRAFT: &str = "/aircraft";
+/// The DC-10 paint kit's page.
+pub const DC10_PAINTKIT: &str = "/aircraft/dc-10/paintkit";
 pub const MANAGER: &str = "/about";
 pub const DOCS: &str = "/docs";
 pub const DEVELOPER_DOCS: &str = "/docs/developer";

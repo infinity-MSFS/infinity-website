@@ -69,6 +69,18 @@ impl Catalog {
         })
     }
 
+    /// Whether the public can see a product: on the storefront, and not
+    /// developer-only. False while the catalog loads.
+    pub fn on_sale(&self, slug: &str) -> bool {
+        self.0.value.with(|products| {
+            products
+                .as_deref()
+                .unwrap_or_default()
+                .iter()
+                .any(|p| p.slug == slug && p.storefront && !p.dev_only)
+        })
+    }
+
     pub fn by_slug(&self, slug: &str) -> Option<AircraftProduct> {
         self.0.value.with(|products| {
             products

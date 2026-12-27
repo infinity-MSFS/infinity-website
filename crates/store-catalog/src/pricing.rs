@@ -223,7 +223,7 @@ pub fn format_price(cents: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::catalog::StoreCatalog;
+    use crate::catalog::StoreCatalog;
 
     fn builtin() -> StoreCatalog {
         StoreCatalog::builtin()
@@ -381,7 +381,7 @@ mod tests {
 
     #[test]
     fn prices_follow_the_catalog() {
-        let products = serde_json::from_str::<crate::api::WebsiteCatalog>(
+        let products = serde_json::from_str::<crate::WebsiteCatalog>(
             r#"{ "products": [ { "slug": "dc-10", "name": "DC-10", "store": { "family": "dc10",
                 "editions": [
                     { "id": "dc10-premium", "name": "DC-10 Premium", "entitlement": "aerodynamics-dc10-prem", "priceCents": 5999 },

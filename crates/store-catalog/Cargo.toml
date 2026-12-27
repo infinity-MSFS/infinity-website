@@ -1,0 +1,13 @@
+[package]
+name = "infinity-store-catalog"
+description = "What the Infinity store sells, its copy and its cart pricing: shared by the website and the Infinity Manager"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+authors = ["Infinity Simulations"]
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

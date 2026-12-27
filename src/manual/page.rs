@@ -39,7 +39,7 @@ pub fn ManualPage() -> impl IntoView {
     let entry = move || manual_id.with(|id| find_site_manual(id));
 
     // A manual goes public with its aircraft once the section is public
-    // (links::MANUALS_PUBLIC), unless it is still a draft. Until then only
+    // (links::manuals_public), unless it is still a draft. Until then only
     // developers and beta testers can read it; anyone else gets "not found".
     // Its content is fetched only once the viewer may read it.
     let released =

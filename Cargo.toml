@@ -9,6 +9,7 @@ authors = ["Infinity Simulations"]
 publish = false
 
 [dependencies]
+infinity-store-catalog = { path = "crates/store-catalog" }
 infinity-ui = { path = "../infinity-ui-wasm/crates/infinity-ui", features = ["csr"] }
 leptos = { version = "0.8", features = ["csr"] }
 leptos_router = "0.8"

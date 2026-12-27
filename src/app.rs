@@ -72,6 +72,7 @@ fn Chrome() -> impl IntoView {
                            <Route path=path!("/about") view=pages::Manager />
                            <Route path=path!("/aircraft") view=pages::AircraftListing />
                            <Route path=path!("/aircraft/:slug") view=pages::AircraftDetail />
+                           <Route path=path!("/aircraft/dc-10/paintkit") view=pages::Dc10PaintKit />
                            <Route path=path!("/docs") view=pages::DocsLanding />
                            <Route path=path!("/docs/developer") view=pages::DeveloperDocs />
                            <Route path=path!("/docs/developer/:slug") view=pages::DeveloperDocs />
@@ -247,7 +248,8 @@ fn AccountControls(#[prop(optional)] inline: bool) -> impl IntoView {
         // Developers can see the storefront as a customer does.
         if auth.entitlements.with(|e| e.is_developer()) {
             items.push(if customer_view.get() {
-                AccountItem::new("customer-view", "Back to Developer View").icon(icons::FLASK_CONICAL)
+                AccountItem::new("customer-view", "Back to Developer View")
+                    .icon(icons::FLASK_CONICAL)
             } else {
                 AccountItem::new("customer-view", "View Store as Customer").icon(icons::EYE)
             });

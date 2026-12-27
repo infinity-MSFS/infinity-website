@@ -4,7 +4,7 @@
 use infinity_ui::prelude::*;
 use infinity_ui::{Align, Column, MediaGallery, MediaItem, MediaKind};
 
-use super::catalog::{Bundle, Details, Edition, Family, FeatureGroup};
+use super::catalog::{Bundle, Edition, Family, FeatureGroup, package_details};
 use super::pricing::{self, Quote, format_cents, format_price};
 use super::widgets::{PreviewNotice, PriceTag, SAVING};
 use super::{TestModeBar, use_store};
@@ -24,40 +24,6 @@ struct Choice {
     id: String,
     /// What the gallery and the package details show for it.
     details: Option<AircraftProduct>,
-}
-
-/// Details for an edition the catalog has no product copy for: the built-in
-/// write-up and pictures, or failing that what the edition includes and the
-/// lead product's pictures, with the family's support links and license terms.
-fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
-    let details = edition.details.clone().unwrap_or_else(|| Details {
-        description: Vec::new(),
-        // The card also says what an edition leaves out; that isn't a feature.
-        features: edition
-            .includes
-            .iter()
-            .filter(|line| !line.starts_with("Does not include"))
-            .cloned()
-            .collect(),
-        specs: Vec::new(),
-        media: Vec::new(),
-    });
-    AircraftProduct {
-        // Decides which aircraft the manual link opens on.
-        slug: edition.slug.clone().unwrap_or_else(|| lead.slug.clone()),
-        name: edition.name.clone(),
-        long_description: details.description,
-        features: details.features,
-        specs: details.specs,
-        media: if details.media.is_empty() {
-            lead.media.clone()
-        } else {
-            details.media
-        },
-        // The license then names the edition instead of the lead product.
-        eula_product_ref: None,
-        ..lead.clone()
-    }
 }
 
 fn gallery_items(p: &AircraftProduct) -> Vec<MediaItem> {
@@ -142,23 +108,9 @@ pub fn FamilyPage(
         let products = products.as_deref().unwrap_or_default();
         editions
             .iter()
-            .map(|e| {
-                let own = e
-                    .slug
-                    .as_deref()
-                    .and_then(|slug| products.iter().find(|p| p.slug == slug))
-                    .filter(|p| staff || (p.storefront && !p.dev_only))
-                    .filter(|p| {
-                        !p.long_description.is_empty()
-                            || !p.features.is_empty()
-                            || !p.specs.is_empty()
-                    });
-                Choice {
-                    id: e.id.clone(),
-                    details: own
-                        .cloned()
-                        .or_else(|| product.as_ref().map(|lead| stand_in(e, lead))),
-                }
+            .map(|e| Choice {
+                id: e.id.clone(),
+                details: package_details(e, products, product.as_ref(), staff),
             })
             .collect()
     });

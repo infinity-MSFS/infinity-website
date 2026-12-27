@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 
 use super::builtin;
-use crate::api::{AircraftProduct, ProductStore, SpecItem};
+use crate::api::{AircraftProduct, MediaItem, ProductStore, SpecItem};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OwnerPrice {
@@ -46,6 +46,8 @@ pub struct Details {
     pub description: Vec<String>,
     pub features: Vec<String>,
     pub specs: Vec<SpecItem>,
+    /// Its own pictures; empty when it has none.
+    pub media: Vec<MediaItem>,
 }
 
 impl Edition {
@@ -77,6 +79,22 @@ impl Edition {
                         label: (*label).into(),
                         value: (*value).into(),
                     })
+                    .collect(),
+                media: d
+                    .video
+                    .iter()
+                    .map(|id| MediaItem {
+                        kind: "video".into(),
+                        url: format!("https://www.youtube.com/embed/{id}"),
+                        thumbnail: Some(format!(
+                            "https://img.youtube.com/vi/{id}/maxresdefault.jpg"
+                        )),
+                    })
+                    .chain(d.pictures.iter().map(|file| MediaItem {
+                        kind: "image".into(),
+                        url: format!("{}{file}.webp", builtin::DC10_IMAGES),
+                        thumbnail: Some(format!("{}{file}-thumb.webp", builtin::DC10_IMAGES)),
+                    }))
                     .collect(),
             }),
         }
@@ -487,6 +505,13 @@ mod tests {
         assert!(!catalog.edition("md10").unwrap().includes.is_empty());
         assert!(catalog.edition("dc10-premium").unwrap().details.is_some());
         assert!(catalog.edition("md10").unwrap().details.is_some());
+        let md10 = catalog.edition("md10").unwrap().details.as_ref().unwrap();
+        assert_eq!(md10.media.len(), 5);
+        assert_eq!(md10.media[0].kind, "video");
+        assert_eq!(
+            md10.media[1].url,
+            "https://cdn.infinity-simulations.com/images/dc10-images/md-premium-1.webp"
+        );
         let t38n = catalog.edition("t-38n").unwrap();
         assert_eq!(t38n.owner_price.as_ref().unwrap().price_cents, 1799);
         // The free base edition survives, though the catalog doesn't sell it.

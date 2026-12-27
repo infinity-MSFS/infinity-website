@@ -32,7 +32,18 @@ pub struct DetailsDef {
     pub features: &'static [&'static str],
     /// Label and value.
     pub specs: &'static [(&'static str, &'static str)],
+    /// YouTube id of its trailer, shown before the pictures.
+    pub video: Option<&'static str>,
+    /// Its pictures: file names under [`DC10_IMAGES`], without `.webp`. Each
+    /// has a small copy for the thumbnail strip, named `<file>-thumb.webp`.
+    pub pictures: &'static [&'static str],
 }
+
+/// Where the DC-10 family's pictures are.
+pub const DC10_IMAGES: &str = "https://cdn.infinity-simulations.com/images/dc10-images/";
+
+/// The trailer DC-10 Premium and the MD-10 share.
+const DC10_PREMIUM_TRAILER: &str = "-cy5BBbBq4U";
 
 pub struct BundleDef {
     pub id: &'static str,
@@ -146,6 +157,14 @@ pub const EDITIONS: &[EditionDef] = &[
                 ("Fuel Capacity, DC-10-10", "145,400 lb"),
                 ("Fuel Capacity, DC-10-40", "232,500 lb"),
             ],
+            video: Some(DC10_PREMIUM_TRAILER),
+            pictures: &[
+                "dc-premium-1",
+                "dc-premium-2",
+                "dc-premium-3",
+                "dc-premium-4",
+                "dc-premium-5",
+            ],
         }),
     },
     EditionDef {
@@ -196,6 +215,13 @@ pub const EDITIONS: &[EditionDef] = &[
                 ("Wingspan, MD-10-30", "165 ft 4 in"),
                 ("Fuel Capacity, MD-10-10", "145,400 lb"),
                 ("Fuel Capacity, MD-10-30", "243,200 lb"),
+            ],
+            video: Some(DC10_PREMIUM_TRAILER),
+            pictures: &[
+                "md-premium-1",
+                "md-premium-2",
+                "md-premium-3",
+                "md-premium-4",
             ],
         }),
     },

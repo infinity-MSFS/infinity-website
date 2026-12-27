@@ -22,16 +22,13 @@ const NUMS: [&str; 9] = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
 struct Choice {
     /// The edition's id.
     id: String,
-    /// What the package details show for it.
+    /// What the gallery and the package details show for it.
     details: Option<AircraftProduct>,
-    /// `details` is the edition's own catalog product, pictures included,
-    /// rather than a stand-in ([`stand_in`]).
-    own: bool,
 }
 
 /// Details for an edition the catalog has no product copy for: the built-in
-/// write-up, or failing that what the edition includes, with the family's
-/// support links and license terms.
+/// write-up and pictures, or failing that what the edition includes and the
+/// lead product's pictures, with the family's support links and license terms.
 fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
     let details = edition.details.clone().unwrap_or_else(|| Details {
         description: Vec::new(),
@@ -43,6 +40,7 @@ fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
             .cloned()
             .collect(),
         specs: Vec::new(),
+        media: Vec::new(),
     });
     AircraftProduct {
         // Decides which aircraft the manual link opens on.
@@ -51,6 +49,11 @@ fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
         long_description: details.description,
         features: details.features,
         specs: details.specs,
+        media: if details.media.is_empty() {
+            lead.media.clone()
+        } else {
+            details.media
+        },
         // The license then names the edition instead of the lead product.
         eula_product_ref: None,
         ..lead.clone()
@@ -155,7 +158,6 @@ pub fn FamilyPage(
                     details: own
                         .cloned()
                         .or_else(|| product.as_ref().map(|lead| stand_in(e, lead))),
-                    own: own.is_some(),
                 }
             })
             .collect()
@@ -179,15 +181,7 @@ pub fn FamilyPage(
     let gallery = Memo::new(move |_| {
         chosen
             .get()
-            .and_then(|i| {
-                choices.with_value(|cs| {
-                    cs[i]
-                        .details
-                        .as_ref()
-                        .filter(|_| cs[i].own)
-                        .map(gallery_items)
-                })
-            })
+            .and_then(|i| choices.with_value(|cs| cs[i].details.as_ref().map(gallery_items)))
             .or_else(|| lead.with_value(|p| p.as_ref().map(gallery_items)))
             .unwrap_or_default()
     });

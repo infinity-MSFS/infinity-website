@@ -106,16 +106,19 @@ new aircraft build:
 A production deploy runs it too. Run it yourself if you deployed another way.
 It needs a `wrangler` login that can write the `infinity-products` bucket.
 
-### Release day (DC-10)
+### Showing the DC-10
 
 ```powershell
 ./scripts/release-dc10.ps1 -DryRun   # show the plan, change nothing
 ./scripts/release-dc10.ps1           # do it, after you type the phrase
 ```
 
-Deploys the site, then runs the CDN worker's release action: the DC-10 goes
-public, and the Flight Manual section opens with it. It needs a developer's
-access token; the script's header says how to get one.
+Deploys the site, makes the DC-10 page ("Coming soon") and the Flight Manual
+section public, and moves Infinity Manager to stable. Nothing goes on sale:
+prices, checkout, the download and the paint kit stay closed until the
+manager's Developer → Launch. It needs a developer's access token; the
+script's header says how to get one, and the CDN worker has to be deployed
+first.
 
 The paint kit's page is `/aircraft/dc-10/paintkit`. Upload the kit in the
 manager, under Developer → Paint kit; the page offers it without a deploy.

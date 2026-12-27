@@ -98,6 +98,7 @@ pub fn FamilyPage(
         )
     });
     let columns = editions.len() + bundles.len();
+    let coming_soon = family.coming_soon;
     let name = family.name.clone();
 
     // The selector's choices: every edition the cards below offer. One the
@@ -213,16 +214,21 @@ pub fn FamilyPage(
                             {family.description.clone()}
                         </p>
                         <div class="mt-10 border-t border-white/15 pt-5">
-                            <p class=cn!("mb-2", EYEBROW)>"From"</p>
+                            <p class=cn!("mb-2", EYEBROW)>
+                                {if coming_soon { "Release" } else { "From" }}
+                            </p>
                             <span class="text-4xl font-light tracking-tight">
-                                {format_price(from)}
+                                {if coming_soon { "Coming soon".into() } else { format_price(from) }}
                             </span>
                         </div>
                     </div>
                 </div>
 
                 <section class="mt-24" id="editions">
-                    <SectionLabel num="01" label="Choose your edition" />
+                    <SectionLabel
+                        num="01"
+                        label=if coming_soon { "Editions" } else { "Choose your edition" }
+                    />
                     <div class=cn!(
                         "grid gap-4 sm:grid-cols-2",
                         if columns >= 4 { "lg:grid-cols-4" } else { "lg:grid-cols-3" },
@@ -230,12 +236,19 @@ pub fn FamilyPage(
                         {editions
                             .into_iter()
                             .map(|e| {
-                                view! { <EditionColumn edition=e selected=selected on_select=select /> }
+                                view! {
+                                    <EditionColumn
+                                        edition=e
+                                        coming_soon=coming_soon
+                                        selected=selected
+                                        on_select=select
+                                    />
+                                }
                             })
                             .collect_view()}
                         {bundles
                             .into_iter()
-                            .map(|b| view! { <BundleColumn bundle=b /> })
+                            .map(|b| view! { <BundleColumn bundle=b coming_soon=coming_soon /> })
                             .collect_view()}
                     </div>
                 </section>
@@ -275,36 +288,42 @@ pub fn FamilyPage(
                     })}
             </div>
 
-            <StickyBar top="bottom-0" class="border-t">
-                <div class="mx-auto flex w-full max-w-6xl items-center gap-4 px-2 md:px-6">
-                    <div class="min-w-0 flex-1">
-                        <p class=EYEBROW>{name.clone()}</p>
-                        <p class="truncate text-sm text-white/70">
-                            {move || selection_summary(&selection.get())}
-                        </p>
-                    </div>
-                    {move || {
-                        let q = selection.get();
-                        (!q.is_empty())
-                            .then(|| {
-                                view! {
-                                    <PriceTag
-                                        cents=q.total_cents
-                                        list_cents=q.subtotal_cents
-                                        size=Size::Md
-                                    />
-                                }
-                            })
-                    }}
-                    <Button
-                        variant=Variant::Solid
-                        icon=icons::SHOPPING_CART
-                        on_click=Callback::new(move |()| store.drawer.set(true))
-                    >
-                        "View cart"
-                    </Button>
-                </div>
-            </StickyBar>
+            // Nothing to put in the cart until it is on sale.
+            {(!coming_soon)
+                .then(|| {
+                    view! {
+                        <StickyBar top="bottom-0" class="border-t">
+                            <div class="mx-auto flex w-full max-w-6xl items-center gap-4 px-2 md:px-6">
+                                <div class="min-w-0 flex-1">
+                                    <p class=EYEBROW>{name.clone()}</p>
+                                    <p class="truncate text-sm text-white/70">
+                                        {move || selection_summary(&selection.get())}
+                                    </p>
+                                </div>
+                                {move || {
+                                    let q = selection.get();
+                                    (!q.is_empty())
+                                        .then(|| {
+                                            view! {
+                                                <PriceTag
+                                                    cents=q.total_cents
+                                                    list_cents=q.subtotal_cents
+                                                    size=Size::Md
+                                                />
+                                            }
+                                        })
+                                }}
+                                <Button
+                                    variant=Variant::Solid
+                                    icon=icons::SHOPPING_CART
+                                    on_click=Callback::new(move |()| store.drawer.set(true))
+                                >
+                                    "View cart"
+                                </Button>
+                            </div>
+                        </StickyBar>
+                    }
+                })}
         </div>
     }
 }
@@ -367,6 +386,8 @@ fn bullets(lines: Vec<String>) -> impl IntoView {
 #[component]
 fn EditionColumn(
     edition: Edition,
+    /// Its family is shown but not on sale yet.
+    coming_soon: bool,
     /// The id of the edition being viewed.
     #[prop(into)]
     selected: Signal<String>,
@@ -380,7 +401,8 @@ fn EditionColumn(
     let is_owned = Signal::derive(move || owned.with(|o| o.contains(&entitlement)));
     let in_cart = Signal::derive(move || id.with_value(|id| store.contains(id)));
     let free = edition.is_free();
-    // The free edition is out once its product is on the storefront. The
+    // The free edition is out once its product is on the storefront, and not
+    // as coming soon. The
     // worker's release action does both at once: the aircraft goes to the
     // Manager's stable channel, and its product onto the storefront.
     let catalog = use_catalog();
@@ -388,7 +410,7 @@ fn EditionColumn(
     let released = Signal::derive(move || {
         slug.as_deref()
             .and_then(|slug| catalog.by_slug(slug))
-            .is_some_and(|p| p.storefront && !p.dev_only)
+            .is_some_and(|p| p.storefront && !p.dev_only && !p.coming_soon)
     });
 
     view! {
@@ -420,7 +442,8 @@ fn EditionColumn(
                 </button>
             </h3>
             <div class="mt-2 mb-5">
-                <PriceTag cents=edition.price_cents size=Size::Lg />
+                {(!coming_soon)
+                    .then(|| view! { <PriceTag cents=edition.price_cents size=Size::Lg /> })}
             </div>
             {bullets(edition.includes.clone())}
             // A disabled button lets the click through to the card.
@@ -429,18 +452,7 @@ fn EditionColumn(
                     // The free edition needs no account and isn't sold: it comes
                     // from the Manager.
                     if free && !released.get() {
-                        return view! {
-                            <Button
-                                variant=Variant::Glass
-                                icon=icons::CLOCK
-                                full_width=true
-                                disabled=true
-                                class="!opacity-100"
-                            >
-                                "Coming soon"
-                            </Button>
-                        }
-                            .into_any();
+                        return coming_soon_button().into_any();
                     }
                     if free {
                         return view! {
@@ -462,6 +474,9 @@ fn EditionColumn(
                             </Button>
                         }
                             .into_any();
+                    }
+                    if coming_soon {
+                        return coming_soon_button().into_any();
                     }
                     let added = in_cart.get();
                     view! {
@@ -490,8 +505,26 @@ fn EditionColumn(
     }
 }
 
+fn coming_soon_button() -> impl IntoView {
+    view! {
+        <Button
+            variant=Variant::Glass
+            icon=icons::CLOCK
+            full_width=true
+            disabled=true
+            class="!opacity-100"
+        >
+            "Coming soon"
+        </Button>
+    }
+}
+
 #[component]
-fn BundleColumn(bundle: Bundle) -> impl IntoView {
+fn BundleColumn(
+    bundle: Bundle,
+    /// Its family is shown but not on sale yet.
+    coming_soon: bool,
+) -> impl IntoView {
     let store = use_store();
     let owned = store.owned();
     let (list, saving, names) = store.catalog.with_untracked(|c| {
@@ -523,17 +556,34 @@ fn BundleColumn(bundle: Bundle) -> impl IntoView {
         }>
             <div class="mb-3 flex h-4 items-center justify-between">
                 <span class=EYEBROW>"Bundle"</span>
-                <Badge squared=true icon=icons::SPARKLES>
-                    "Best value"
-                </Badge>
+                {(!coming_soon)
+                    .then(|| {
+                        view! {
+                            <Badge squared=true icon=icons::SPARKLES>
+                                "Best value"
+                            </Badge>
+                        }
+                    })}
             </div>
             <h3 class="text-xl font-medium tracking-tight">{bundle.name.clone()}</h3>
-            <div class="mt-2">
-                <PriceTag cents=bundle.price_cents list_cents=list size=Size::Lg />
-            </div>
-            <p class=cn!("mt-1 mb-5 text-xs", SAVING)>{format!("Save {}", format_cents(saving))}</p>
+            {if coming_soon {
+                view! { <div class="mb-5"></div> }.into_any()
+            } else {
+                view! {
+                    <div class="mt-2">
+                        <PriceTag cents=bundle.price_cents list_cents=list size=Size::Lg />
+                    </div>
+                    <p class=cn!("mt-1 mb-5 text-xs", SAVING)>
+                        {format!("Save {}", format_cents(saving))}
+                    </p>
+                }
+                    .into_any()
+            }}
             {bullets(bundle.includes.clone())}
             {move || {
+                if coming_soon {
+                    return coming_soon_button().into_any();
+                }
                 if !offered.get() {
                     return view! {
                         <p class="text-xs text-white/50">

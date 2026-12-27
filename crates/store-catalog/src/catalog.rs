@@ -142,6 +142,9 @@ pub struct Family {
     pub compare: Vec<CompareRow>,
     /// What every edition has, the free one included.
     pub features: Vec<FeatureGroup>,
+    /// Shown but not on sale: no prices, and nothing goes in the cart. Its
+    /// lead product is `comingSoon` and came without a `store` block.
+    pub coming_soon: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -214,6 +217,7 @@ impl StoreCatalog {
                             items: strings(g.items),
                         })
                         .collect(),
+                    coming_soon: false,
                 })
                 .collect(),
         }
@@ -235,6 +239,11 @@ impl StoreCatalog {
         }
         for (family, blocks) in blocks {
             catalog.apply_family(family, &blocks);
+        }
+        for family in &mut catalog.families {
+            family.coming_soon = products
+                .iter()
+                .any(|p| p.slug == family.lead_slug && p.coming_soon && p.store.is_none());
         }
         catalog
     }
@@ -350,6 +359,7 @@ impl StoreCatalog {
                     badges: Vec::new(),
                     compare: Vec::new(),
                     features: Vec::new(),
+                    coming_soon: false,
                 });
             }
         }
@@ -365,6 +375,11 @@ impl StoreCatalog {
 
     pub fn family(&self, id: &str) -> Option<&Family> {
         self.families.iter().find(|f| f.id == id)
+    }
+
+    /// Whether the edition's family is shown but not on sale yet.
+    pub fn is_coming_soon(&self, edition: &Edition) -> bool {
+        self.family(&edition.family).is_some_and(|f| f.coming_soon)
     }
 
     pub fn edition_for_slug(&self, slug: &str) -> Option<&Edition> {
@@ -472,7 +487,7 @@ fn stand_in(edition: &Edition, lead: &AircraftProduct) -> AircraftProduct {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::WebsiteCatalog;
+    use crate::{WebsiteCatalog, pricing};
 
     fn parse(json: &str) -> Vec<AircraftProduct> {
         serde_json::from_str::<WebsiteCatalog>(json)
@@ -594,6 +609,31 @@ mod tests {
         assert!(family.bundles.is_empty());
         // Families without a block keep the built-in data.
         assert_eq!(catalog.edition("t-38").unwrap().price_cents, 2999);
+    }
+
+    #[test]
+    fn a_coming_soon_family_is_not_sold() {
+        let mut products = parse(DC10);
+        products[0].coming_soon = true;
+        // With the block, as developers get it, the family is on sale.
+        assert!(
+            !StoreCatalog::build(&products)
+                .family("dc10")
+                .unwrap()
+                .coming_soon
+        );
+
+        products[0].store = None;
+        let catalog = StoreCatalog::build(&products);
+        assert!(catalog.family("dc10").unwrap().coming_soon);
+        assert!(!catalog.family("t38").unwrap().coming_soon);
+        assert!(!pricing::can_add(&catalog, "dc10-premium", &[]));
+        assert!(pricing::can_add(&catalog, "t-38n", &[]));
+        let cart = ["dc10-premium", "md10", "t-38n"].map(str::to_owned);
+        let quote = pricing::price_cart(&cart, &catalog, &[]);
+        assert_eq!(quote.item_count(), 1);
+        assert_eq!(quote.total_cents, 2999);
+        assert!(quote.upsells.is_empty());
     }
 
     #[test]

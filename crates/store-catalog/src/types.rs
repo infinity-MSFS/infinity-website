@@ -31,6 +31,10 @@ pub struct AircraftProduct {
     pub entitlement_ids: Vec<String>,
     #[serde(default = "yes")]
     pub storefront: bool,
+    /// On the storefront to look at, not to buy yet. The worker then keeps
+    /// the `store` block from everyone but developers.
+    #[serde(default)]
+    pub coming_soon: bool,
     #[serde(default)]
     pub collaborators: Option<String>,
     #[serde(default)]

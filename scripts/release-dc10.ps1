@@ -1,41 +1,50 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-    Release day: makes the DC-10 and the flight manuals public.
+    Shows the DC-10 and the flight manuals to everyone, and moves Infinity
+    Manager to stable. Nothing goes on sale.
 
 .DESCRIPTION
     In order, stopping at the first failure:
 
-      1. Asks the CDN worker for its release plan and shows it. Nothing
-         changes if the plan has a problem.
+      1. Asks the CDN worker for its plan and shows it. Nothing changes if the
+         plan has a problem.
       2. Asks you to type the confirmation phrase.
-      3. Deploys the site to production (deploy.ps1), which also publishes
+      3. Builds the stable Infinity Manager, without publishing it.
+      4. Deploys the site to production (deploy.ps1), which also publishes
          the manual to the cockpit tablet.
-      4. Runs the worker's release action (POST /v1/admin/launch/dc10): the
-         beta DC-10 goes to the stable channel, free, and the DC-10
-         family goes on sale. The plan in step 1 is exactly what it does.
-      5. Checks, signed out, that the DC-10 is public.
+      5. Runs the worker's "reveal" (POST /v1/admin/launch/dc10): the DC-10
+         page goes public as "Coming soon", and the Flight Manual section
+         opens with it. Drafts stay closed.
+      6. Publishes the manager from step 3 to the stable channel. Every
+         stable (v3) manager updates to it.
+      7. Checks, signed out, what the public gets.
 
-    The site opens the Flight Manual section when the DC-10 goes on the
-    storefront, so step 4 opens the manuals too. Drafts stay closed.
+    Still closed afterwards: DC-10 prices, checkout and download, and the
+    paint kit. The stable manager keeps the DC-10 to its owners and
+    developers. To put it on sale later, use the manager's Developer ->
+    Launch tab.
 
-    Not included: Infinity Manager. Publish a stable build that shows the
-    DC-10 family first (infinity-manager-official/scripts/release.ps1).
-
-    Safe to run again: what is already released is left alone. The worker
-    saves what it replaces, and this prints the backup's KV key.
+    Safe to run again: what is already done is left alone. The worker saves
+    what it replaces, and this prints the backup's KV key.
 
     Needs the access token of an account with the developer permission, from
     INFINITY_ADMIN_TOKEN or typed at the prompt. To get one, sign in on the
     website, open the browser's developer tools, reload, and copy what follows
     "Bearer " in the Authorization header of the "catalog" request.
 
+    The manager needs infinity-manager-official beside this repo, and what its
+    scripts/release.ps1 needs (the updater signing key, wrangler login).
+
 .PARAMETER DryRun
     Show the plan and change nothing.
 
 .PARAMETER SkipDeploy
-    Don't deploy the site. Only when production already runs this version:
-    an older one doesn't open the manuals.
+    Don't deploy the site. Only when production already runs this version: an
+    older one shows prices and cart buttons on the DC-10 page.
+
+.PARAMETER SkipManager
+    Leave the manager's stable channel alone.
 
 .PARAMETER Env
     kivro environment for the deploy, as in deploy.ps1.
@@ -48,14 +57,16 @@
 param(
     [switch]$DryRun,
     [switch]$SkipDeploy,
+    [switch]$SkipManager,
     [string]$Env
 )
 
 $ErrorActionPreference = "Stop"
 
 $Worker = "https://manager.infinity-simulations.com/v1"
-$Phrase = "RELEASE DC-10"
+$Phrase = "SHOW DC-10"
 $Root = Split-Path -Parent $PSScriptRoot
+$ManagerRepo = Join-Path (Split-Path -Parent $Root) "infinity-manager-official"
 
 function Write-Step($msg)
 { Write-Host "`n==> $msg" -ForegroundColor Cyan
@@ -67,9 +78,11 @@ function Write-Warn($msg)
 { Write-Host "    $msg" -ForegroundColor Yellow
 }
 
-# Calls the release action. A plan with problems comes back as a report too.
-function Invoke-Launch($body)
+# Calls the launch action's reveal. A plan with problems comes back as a
+# report too.
+function Invoke-Reveal($body)
 {
+    $body.stage = "reveal"
     $status = 0
     $report = Invoke-RestMethod "$Worker/admin/launch/dc10" -Method Post `
         -Authentication Bearer -Token $Token `
@@ -79,7 +92,11 @@ function Invoke-Launch($body)
     { throw "The worker refused the token (HTTP $status). It may have expired, or the account isn't a developer. Get a new one and run this again."
     }
     if ($null -eq $report.steps)
-    { throw "The release action answered HTTP ${status}: $($report | ConvertTo-Json -Compress -Depth 5)"
+    { throw "The launch action answered HTTP ${status}: $($report | ConvertTo-Json -Compress -Depth 5)"
+    }
+    # An older worker ignores the stage and would plan a full release.
+    if ($report.stage -ne "reveal")
+    { throw "The worker doesn't know ""reveal"" yet. Deploy infinity-cdn-worker (pnpm run deploy) first. Nothing was changed."
     }
     $report
 }
@@ -97,15 +114,29 @@ function Show-Report($report)
     }
 }
 
-# What a signed-out visitor gets.
-function Test-Public
+# The version the manager's stable channel serves.
+function Get-StableManager
+{
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    (Invoke-RestMethod "$Worker/updater/stable/windows-x86_64/0.0.0?t=$now").version
+}
+
+# What of this a signed-out visitor doesn't get yet; empty when all is well.
+function Get-PublicProblems
 {
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     $site = Invoke-RestMethod "$Worker/website/catalog?t=$now"
     $dc10 = $site.products | Where-Object slug -eq "dc-10"
-    $stable = Invoke-RestMethod "$Worker/catalog/stable?t=$now"
-    $aircraft = $stable.products | Where-Object id -eq "aerodynamics-dc10"
-    $site.storePublic -and $dc10.storefront -and $aircraft -and -not $aircraft.comingSoon
+    if (-not $dc10.storefront)
+    { "the DC-10 page isn't public"
+    }
+    # Closed, unless the DC-10 was already released for sale.
+    if ($dc10.comingSoon -and $dc10.store)
+    { "the DC-10's prices are public"
+    }
+    if ($ManagerVersion -and (Get-StableManager) -ne $ManagerVersion)
+    { "the stable manager isn't $ManagerVersion"
+    }
 }
 
 $typed = if ($env:INFINITY_ADMIN_TOKEN)
@@ -118,24 +149,44 @@ if ($typed.Length -eq 0)
 }
 $Token = $typed
 
-Write-Step "Release plan"
-$plan = Invoke-Launch @{ dryRun = $true }
+Write-Step "Plan"
+$plan = Invoke-Reveal @{ dryRun = $true }
 Show-Report $plan
 if ($plan.problems.Count -gt 0)
 { throw "The plan has problems. Nothing was changed."
 }
-Write-Warn "Infinity Manager isn't part of this. Is a stable build that shows the DC-10 family out?"
-$kit = Invoke-RestMethod "$Worker/paintkit/aerodynamics-dc10" -Authentication Bearer -Token $Token -SkipHttpErrorCheck
-if ($kit.kit)
-{ Write-Ok "Paint kit $($kit.kit.version) goes public too."
+
+$ManagerVersion = $null
+$publishManager = $false
+if ($SkipManager)
+{ Write-Warn "Leaving the manager's stable channel alone."
 } else
-{ Write-Warn "The paint kit has no download yet; its page will say ""coming soon""."
-}
-if (-not $SkipDeploy -and (git -C $Root status --porcelain))
-{ Write-Warn "The site has uncommitted changes, and they would be deployed."
+{
+    $conf = Join-Path $ManagerRepo "apps/desktop/tauri.conf.json"
+    if (-not (Test-Path $conf))
+    { throw "No infinity-manager-official beside this repo. Nothing was changed."
+    }
+    $ManagerVersion = (Get-Content $conf -Raw | ConvertFrom-Json).version
+    $current = Get-StableManager
+    $publishManager = $current -ne $ManagerVersion
+    if (-not $publishManager)
+    { Write-Host "    [done] Manager on stable: $current" -ForegroundColor Green
+    } elseif ([version]($current -replace '-.*') -gt [version]$ManagerVersion)
+    { throw "Stable already serves manager $current, newer than this checkout's $ManagerVersion. Nothing was changed."
+    } elseif (-not $env:TAURI_SIGNING_PRIVATE_KEY)
+    { throw "TAURI_SIGNING_PRIVATE_KEY is not set, so the manager can't be built. Nothing was changed."
+    } else
+    { Write-Host "    [to do] Manager on stable: $current -> $ManagerVersion, for every stable user" -ForegroundColor Yellow
+    }
 }
 if ($SkipDeploy)
-{ Write-Warn "Not deploying the site. The manuals only open if production already runs this version."
+{ Write-Warn "Not deploying the site. An older one shows prices and cart buttons on the DC-10 page."
+} else
+{
+    Write-Host "    [to do] Site and cockpit manual: deploy this checkout" -ForegroundColor Yellow
+    if (git -C $Root status --porcelain)
+    { Write-Warn "The site has uncommitted changes, and they would be deployed."
+    }
 }
 
 if ($DryRun)
@@ -149,6 +200,15 @@ if ((Read-Host "This is public and immediate. Type ""$Phrase"" to go ahead") -cn
 { throw "Not confirmed. Nothing was changed."
 }
 
+# Built before anything is public, so a failed build changes nothing. -Force:
+# release.ps1 asks for it to put v4 on stable, which is the point here.
+$release = Join-Path $ManagerRepo "scripts/release.ps1"
+if ($publishManager)
+{
+    Write-Step "Building Infinity Manager $ManagerVersion"
+    & $release -Channel stable -Version $ManagerVersion -NoPublish -Force
+}
+
 if (-not $SkipDeploy)
 {
     $deploy = @{ Production = $true }
@@ -158,24 +218,30 @@ if (-not $SkipDeploy)
     & (Join-Path $PSScriptRoot "deploy.ps1") @deploy
 }
 
-Write-Step "Releasing the DC-10"
-$result = Invoke-Launch @{ confirm = $Phrase }
+Write-Step "Showing the DC-10 and the manuals"
+$result = Invoke-Reveal @{ confirm = $Phrase }
 Show-Report $result
 if ($result.backupKey)
 { Write-Ok "Previous values saved in KV: $($result.backupKey)"
 }
 if ($result.problems.Count -gt 0)
-{ throw "The worker refused the release. The site is deployed, but the DC-10 is not public."
+{ throw "The worker refused. The DC-10 is not public and the manager is not on stable."
+}
+
+if ($publishManager)
+{
+    Write-Step "Publishing Infinity Manager $ManagerVersion to stable"
+    & $release -Channel stable -Version $ManagerVersion -SkipBuild -Force
 }
 
 # Cloudflare KV can take a minute or so to show a write everywhere.
 Write-Step "Checking what the public sees"
 $deadline = (Get-Date).AddMinutes(5)
-while (-not (Test-Public))
+while ($problems = @(Get-PublicProblems))
 {
     if ((Get-Date) -gt $deadline)
-    { throw "Released, but the public catalogs don't show it after 5 minutes. Check the site signed out."
+    { throw "Done, but after 5 minutes the public still doesn't get it: $($problems -join '; ')."
     }
     Start-Sleep -Seconds 10
 }
-Write-Ok "The DC-10 is public, and the flight manuals with it."
+Write-Ok "The DC-10 page and the flight manuals are public. Nothing went on sale."

@@ -177,8 +177,17 @@ pub fn use_developer() -> Signal<bool> {
 
 pub fn provide_store() {
     let products = use_catalog().0.value;
+    let staff = use_storefront_staff();
     let catalog = Memo::new(move |_| {
-        products.with(|p| StoreCatalog::build(p.as_deref().unwrap_or_default()))
+        let mut products = products.with(|p| p.clone().unwrap_or_default());
+        // The worker sends developers a coming-soon product's store block.
+        // Customer view leaves it out, as customers don't get it.
+        if !staff.get() {
+            for p in products.iter_mut().filter(|p| p.coming_soon) {
+                p.store = None;
+            }
+        }
+        StoreCatalog::build(&products)
     });
     let store = Store {
         catalog,

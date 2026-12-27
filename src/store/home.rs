@@ -47,6 +47,7 @@ pub fn StoreHome(#[prop(into)] products: Signal<Vec<AircraftProduct>>) -> impl I
         families.with(|f| {
             store.catalog.with(|c| {
                 f.iter()
+                    .filter(|(family, _)| !family.coming_soon)
                     .flat_map(|(family, _)| c.family_bundles(family).cloned().collect::<Vec<_>>())
                     .collect::<Vec<Bundle>>()
             })
@@ -145,8 +146,10 @@ fn Hero(family: Family, lead: AircraftProduct) -> impl IntoView {
                     {family.description.clone()}
                 </p>
                 <p class="mt-6 font-mono text-[11px] tracking-[0.2em] text-white/50 uppercase">
-                    "From "
-                    <span class="text-accent-300">{format_price(from)}</span>
+                    {(!family.coming_soon).then_some("From ")}
+                    <span class="text-accent-300">
+                        {if family.coming_soon { "Coming soon".into() } else { format_price(from) }}
+                    </span>
                 </p>
                 <Button
                     variant=Variant::Solid
@@ -154,7 +157,7 @@ fn Hero(family: Family, lead: AircraftProduct) -> impl IntoView {
                     class="mt-6"
                     on_click=Callback::new(move |()| go.run(href.clone()))
                 >
-                    "Choose your edition"
+                    {if family.coming_soon { "See the editions" } else { "Choose your edition" }}
                 </Button>
             </div>
         </section>
@@ -171,10 +174,16 @@ fn FamilyCard(family: Family, lead: AircraftProduct) -> impl IntoView {
             c.family_bundles(&family)
                 .map(|b| c.bundle_saving_cents(b))
                 .max()
-                .filter(|s| *s > 0),
+                .filter(|s| *s > 0 && !family.coming_soon),
             c.lowest_cents(&family),
             c.family_editions(&family)
-                .map(|e| format!("{} · {}", e.chip, format_price(e.price_cents)))
+                .map(|e| {
+                    if family.coming_soon {
+                        e.chip.clone()
+                    } else {
+                        format!("{} · {}", e.chip, format_price(e.price_cents))
+                    }
+                })
                 .collect::<Vec<_>>(),
         )
     });
@@ -205,7 +214,13 @@ fn FamilyCard(family: Family, lead: AircraftProduct) -> impl IntoView {
                     <span class="text-accent-400/80">
                         {format!("{} editions", family.editions.len())}
                     </span>
-                    <span class="text-white/70">{format!("From {}", format_price(from))}</span>
+                    <span class="text-white/70">
+                        {if family.coming_soon {
+                            "Coming soon".to_string()
+                        } else {
+                            format!("From {}", format_price(from))
+                        }}
+                    </span>
                 </div>
                 <h2 class="text-2xl font-medium tracking-tight">{family.name.clone()}</h2>
                 <p class="mt-1 mb-4 text-sm font-light text-white/45">{developer}</p>
@@ -222,7 +237,13 @@ fn FamilyCard(family: Family, lead: AircraftProduct) -> impl IntoView {
                         .collect_view()}
                 </div>
                 <span class="mt-auto flex items-center gap-2 text-sm font-medium text-white">
-                    {if family.family_page { "Choose your edition" } else { "View details" }}
+                    {if family.coming_soon {
+                        "See the editions"
+                    } else if family.family_page {
+                        "Choose your edition"
+                    } else {
+                        "View details"
+                    }}
                     <Icon icon=icons::ARROW_RIGHT class="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </span>
             </div>

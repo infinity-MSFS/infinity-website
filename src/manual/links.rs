@@ -13,7 +13,7 @@ pub const MANUAL_BASE_PATH: &str = "/manual";
 const OPENS_WITH: &str = "dc-10";
 
 /// Whether the Flight Manual section is open to the public: once the DC-10
-/// is on the storefront. The worker's release action
+/// is on the storefront, `comingSoon` included. The worker's launch action
 /// (`POST /v1/admin/launch/dc10`, run by `scripts/release-dc10.ps1` or the
 /// manager's Developer → Launch button) puts it there, so the manuals open
 /// with the aircraft and need no rebuild. Until then `/manual` and every

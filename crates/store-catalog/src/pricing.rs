@@ -94,11 +94,12 @@ impl Quote {
     }
 }
 
-/// Whether an edition can go in the cart: known, paid, not already owned.
+/// Whether an edition can go in the cart: known, paid, on sale, not already
+/// owned.
 pub fn can_add(catalog: &StoreCatalog, id: &str, owned: &[String]) -> bool {
     catalog
         .edition(id)
-        .is_some_and(|e| !e.is_free() && !owns(owned, e))
+        .is_some_and(|e| !e.is_free() && !catalog.is_coming_soon(e) && !owns(owned, e))
 }
 
 pub fn owns(owned: &[String], edition: &Edition) -> bool {
@@ -124,7 +125,7 @@ fn edition_line(edition: &Edition, owned: &[String]) -> EditionLine {
     }
 }
 
-/// Price a cart. Unknown, free and owned editions are dropped; a complete set
+/// Price a cart. Unknown, free, coming-soon and owned editions are dropped; a complete set
 /// of a bundle's editions becomes one bundle line; a partial set yields an
 /// upsell.
 pub fn price_cart(cart: &[String], catalog: &StoreCatalog, owned: &[String]) -> Quote {
@@ -133,7 +134,7 @@ pub fn price_cart(cart: &[String], catalog: &StoreCatalog, owned: &[String]) -> 
         .editions
         .iter()
         .filter(|e| cart.contains(&e.id))
-        .filter(|e| !e.is_free() && !owns(owned, e))
+        .filter(|e| can_add(catalog, &e.id, owned))
         .collect();
 
     let mut lines = Vec::new();

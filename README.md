@@ -127,6 +127,24 @@ When adding a new domain, add it to the Auth0 application's **Allowed Callback
 URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**, or sign-in breaks
 on that host.
 
+## Activation links (`/claim`)
+
+Someone who buys on another storefront (Contrail) is mailed a link to
+`/claim?token=…` by the worker. The page (`src/pages/claim.rs`) shows the
+order, has the buyer sign in or create an account, then shows which account
+that is and asks before anything is granted: an activation is for one account
+and can't be moved. "Use a different account" reopens the Auth0 sign-in with
+`prompt=login`.
+
+Auth0 always returns to the site root, so `auth0.js` keeps the page to come
+back to in the login's `appState` (in the browser; Auth0 never sees it) and
+loads it once the callback is handled. Only `/claim` asks for that today;
+every other sign-in still lands on the home page. Nothing in the Auth0
+dashboard needs changing.
+
+The worker side, and the answers the page handles, are in infinity-cdn-worker's
+README under "Other storefronts".
+
 ## License
 
 MIT — see [LICENSE](LICENSE). The bundled `auth0-spa-js` build in

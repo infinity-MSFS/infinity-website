@@ -17,6 +17,9 @@ pub const BETA_ADMIN: &str = "/beta/admin";
 pub const BANS_ADMIN: &str = "/admin/bans";
 pub const PURCHASE_SUCCESS: &str = "/purchase-success";
 pub const PURCHASE_CANCELLED: &str = "/purchase-cancelled";
+/// Where the activation link in a storefront order's email lands
+/// (`/claim?token=…`). The worker builds that link; keep the two in step.
+pub const CLAIM: &str = "/claim";
 pub const LEGAL_REFUNDS: &str = "/legal/refunds";
 pub const LEGAL_PRIVACY: &str = "/legal/privacy";
 pub const LEGAL_TERMS: &str = "/legal/terms";

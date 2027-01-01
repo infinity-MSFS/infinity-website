@@ -37,24 +37,46 @@ export async function init(domain, clientId, audience) {
 
 	const params = new URLSearchParams(window.location.search);
 	if (params.has("code") && params.has("state")) {
+		let returnTo = null;
 		try {
-			await client.handleRedirectCallback();
+			const result = await client.handleRedirectCallback();
+			returnTo = localPath(result?.appState?.returnTo);
 		} catch (err) {
 			console.error("[auth] redirect callback failed", err);
 		} finally {
 			const clean = window.location.pathname + window.location.hash;
 			window.history.replaceState({}, document.title, clean);
 		}
+		// Auth0 always sends the browser back to the site root. A page that asked
+		// to be returned to (the activation page, `/claim?token=…`) is loaded
+		// afresh: the router has already started on the root by now.
+		if (returnTo) {
+			window.location.replace(returnTo);
+			return await new Promise(() => {});
+		}
 	}
 
 	return await snapshot();
 }
 
-export async function login(returnTo) {
+// A path on this site, or null: where sign-in returns to is never another origin.
+function localPath(path) {
+	return typeof path === "string" && path.startsWith("/") && !path.startsWith("//")
+		? path
+		: null;
+}
+
+// `returnTo`: a path on this site to come back to, kept in the browser (Auth0
+// never sees it). `mode`: "signup" opens on the sign-up form; "switch" asks for
+// credentials even with a session, so a different account can be chosen.
+export async function login(returnTo, mode) {
 	if (!client) return;
+	const authorizationParams = { redirect_uri: window.location.origin };
+	if (mode === "signup") authorizationParams.screen_hint = "signup";
+	if (mode === "switch") authorizationParams.prompt = "login";
 	await client.loginWithRedirect({
-		appState: returnTo ? { returnTo } : undefined,
-		authorizationParams: { redirect_uri: window.location.origin },
+		appState: localPath(returnTo) ? { returnTo } : undefined,
+		authorizationParams,
 	});
 }
 

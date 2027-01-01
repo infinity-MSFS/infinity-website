@@ -17,7 +17,7 @@ extern "C" {
     async fn js_init(domain: &str, client_id: &str, audience: &str) -> JsValue;
 
     #[wasm_bindgen(js_name = "login")]
-    async fn js_login(return_to: Option<String>);
+    async fn js_login(return_to: Option<String>, mode: Option<String>);
 
     #[wasm_bindgen(js_name = "logout")]
     async fn js_logout();
@@ -68,6 +68,33 @@ impl User {
     pub fn is_database_user(&self) -> bool {
         self.connection() == Some("auth0")
     }
+
+    /// How this account signs in, for telling two accounts with the same
+    /// email address apart. `None` for a provider we have no name for.
+    pub fn provider_label(&self) -> Option<&'static str> {
+        let sub = self.sub.as_deref()?;
+        Some(match sub.split('|').next()? {
+            "auth0" => "email and password",
+            "google-oauth2" => "Google",
+            "windowslive" => "Microsoft",
+            "github" => "GitHub",
+            "apple" => "Apple",
+            "facebook" => "Facebook",
+            "discord" => "Discord",
+            "oauth2" if sub.starts_with("oauth2|discord|") => "Discord",
+            _ => return None,
+        })
+    }
+}
+
+/// What the Auth0 page opens on, for `Auth::login_returning`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginMode {
+    SignIn,
+    SignUp,
+    /// Ask for credentials even though someone is signed in, so they can
+    /// pick another account.
+    Switch,
 }
 
 /// Permissions that describe the account rather than something it owns.
@@ -176,8 +203,30 @@ pub struct Auth {
 
 impl Auth {
     pub fn login(&self) {
+        // Sign-in normally lands on the home page. From the activation page
+        // (`/claim?token=…`) it must come back: the address is the only copy
+        // of the buyer's code, and the nav's Sign In button is on that page too.
+        let return_to = web_sys::window().and_then(|w| {
+            let location = w.location();
+            let path = location.pathname().ok()?;
+            (path == crate::nav::CLAIM)
+                .then(|| format!("{path}{}", location.search().unwrap_or_default()))
+        });
         spawn_local(async move {
-            js_login(None).await;
+            js_login(return_to, None).await;
+        });
+    }
+
+    /// Sign in and come back to `return_to`, a path on this site (query
+    /// included). Plain `login` lands on the home page.
+    pub fn login_returning(&self, return_to: String, mode: LoginMode) {
+        let mode = match mode {
+            LoginMode::SignIn => None,
+            LoginMode::SignUp => Some("signup".to_string()),
+            LoginMode::Switch => Some("switch".to_string()),
+        };
+        spawn_local(async move {
+            js_login(Some(return_to), mode).await;
         });
     }
 

@@ -179,7 +179,7 @@ pub struct Checkout {
     pub discounted: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckoutError {
     pub code: String,
     pub message: String,
@@ -303,6 +303,82 @@ pub async fn checkout_session(token: &str, id: &str) -> Result<CheckoutSession, 
         Some(token),
     )
     .await
+}
+
+/// One thing in an order bought on another storefront.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ClaimItem {
+    pub name: String,
+    /// Whether the signed-in account has it already. Absent when signed out.
+    #[serde(default)]
+    pub owned: Option<bool>,
+}
+
+/// The order behind an activation link (`/claim?token=…`), as the worker's
+/// `claim.ts` describes it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Claim {
+    /// The storefront it was bought on, e.g. `Contrail`.
+    pub store: String,
+    #[serde(default)]
+    pub order_number: Option<String>,
+    /// `pending`, `claimed` or `revoked`.
+    pub status: String,
+    #[serde(default)]
+    pub items: Vec<ClaimItem>,
+    /// What the account's token carries once the claim has landed.
+    #[serde(default)]
+    pub entitlements: Vec<String>,
+    /// Claimed, and by the signed-in account. Absent when signed out or
+    /// unclaimed.
+    #[serde(default)]
+    pub mine: Option<bool>,
+}
+
+/// The worker's error envelope: `claim_unknown`, `claim_used`, `claim_void`,
+/// `already_owned`, `auth_forbidden`, `internal`, or `network`.
+pub type ClaimError = CheckoutError;
+
+/// What an activation link is for. With a token the answer also says what
+/// that account owns. Looking changes nothing.
+pub async fn claim_lookup(code: &str, token: Option<&str>) -> Result<Claim, ClaimError> {
+    let code: String = js_sys::encode_uri_component(code).into();
+    let url = format!("{WORKER_URL}/v1/claim?token={code}");
+    let response = bearer(gloo_net::http::Request::get(&url), token)
+        .send()
+        .await
+        .map_err(|e| ClaimError {
+            code: "network".to_string(),
+            message: e.to_string(),
+        })?;
+    if !response.ok() {
+        let (code, message) = read_error(response, "Couldn't check this link").await;
+        return Err(ClaimError { code, message });
+    }
+    response.json::<Claim>().await.map_err(|e| ClaimError {
+        code: "internal".to_string(),
+        message: e.to_string(),
+    })
+}
+
+/// Put the order on the account `token` belongs to. For good: only call it
+/// once the buyer has confirmed which account that is.
+pub async fn claim(token: &str, code: &str) -> Result<Claim, ClaimError> {
+    #[derive(Serialize)]
+    struct Body<'a> {
+        token: &'a str,
+    }
+
+    post_json(
+        WORKER_URL,
+        "/v1/claim",
+        token,
+        &Body { token: code },
+        "Couldn't activate your purchase",
+    )
+    .await
+    .map_err(|(code, message)| ClaimError { code, message })
 }
 
 /// The beta programme this site currently runs. The worker is programme-aware

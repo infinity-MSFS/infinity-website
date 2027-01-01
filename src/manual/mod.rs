@@ -1,11 +1,13 @@
 //! Web manuals for Infinity aircraft.
 //!
-//! The content isn't written here. It lives as TypeScript in the React site's
-//! repo (`src/manual/manuals/<id>/`, with its own README), and that repo's
-//! `node src/manual/export-manuals.mjs <this repo>/public/manual-data` writes
-//! one JSON file per manual into `public/manual-data/`. `load` fetches a
-//! manual's file the first time someone opens it. Re-export after changing
-//! the content, and commit the JSON with the change that needs it.
+//! The content is the JSON in `public/manual-data/`, one file per manual, with
+//! its pictures in `public/manual-assets/<id>/`. `dc10.json` is edited there:
+//! this repo is its only home. The T-38 manuals (`t38.json`, `t38n.json`) are
+//! generated from the T-38 project's `docs/`, so edit those instead. All three
+//! once came from TypeScript in the old React site's repo. Never export that
+//! repo's DC-10 manual over `dc10.json`: it would put old text back over every
+//! correction made here since. `load` fetches a manual's file the first time
+//! someone opens it.
 //!
 //! A manual has an introduction and a list of chapters. A chapter holds
 //! sections (nested through `children`), sections hold blocks, and a long

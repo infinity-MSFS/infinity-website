@@ -9,3 +9,6 @@
 .env.*
 *.kivro
 *.secrets
+# The sources of the pictures in the manual: a repository of its own. This repo
+# is public, so they stay out of it.
+/manual-figures/

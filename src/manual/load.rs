@@ -1,6 +1,5 @@
-//! Loads a manual's content from `public/manual-data/<id>.json`. The files
-//! are written from the TypeScript manuals in the React site's repo by its
-//! `src/manual/export-manuals.mjs`, which is where the content is edited.
+//! Loads a manual's content from `public/manual-data/<id>.json`. The module
+//! docs of `manual` say where each file's content is edited.
 //!
 //! A manual is fetched when someone first opens it and then kept for the rest
 //! of the visit: parsed once and leaked into `'static` memory, so the reader
